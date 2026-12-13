@@ -1,0 +1,5 @@
+﻿import type { ReactNode } from 'react';
+export function Field({label,name,value='',type='text',required=false,children,min,max}:{label:string;name:string;value?:string|number|undefined;type?:string;required?:boolean;children?:ReactNode;min?:number;max?:number}){return <label>{label}{children?<select name={name} defaultValue={value} required={required}>{children}</select>:type==='textarea'?<textarea name={name} defaultValue={value} maxLength={5000} rows={3} required={required}/>:<input name={name} type={type} defaultValue={value} required={required} {...(min===undefined?{}:{min})} {...(max===undefined?{}:{max})} step={type==='number'?'any':undefined} maxLength={type==='text'?1000:undefined}/>}</label>;}
+export function Check({label,name,checked=false}:{label:string;name:string;checked?:boolean}) {return <label className="checkbox-label"><input type="checkbox" name={name} defaultChecked={checked}/>{label}</label>;}
+export const val=(form:FormData,name:string)=>String(form.get(name)??'');
+export const checked=(form:FormData,name:string)=>form.get(name)==='on';

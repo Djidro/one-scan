@@ -1,0 +1,7 @@
+﻿import { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
+import { Download, Copy } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { downloadText } from '@/lib/management';
+export function QrImage({url,name}:{url:string;name:string}) {const [image,setImage]=useState('');useEffect(()=>{let active=true;void QRCode.toDataURL(url,{width:512,margin:2,errorCorrectionLevel:'M'}).then(value=>{if(active)setImage(value);}).catch(()=>toast.error('QR code could not be generated'));return()=>{active=false;};},[url]);return <div><div className="qr-display">{image?<img src={image} alt={`${name} QR code`}/>:<span className="text-muted-foreground">Generating QRâ€¦</span>}</div><div className="mt-4 flex flex-wrap justify-center gap-2"><Button variant="outline" size="sm" title="Download PNG" onClick={()=>{const a=document.createElement('a');a.href=image;a.download=name+'.png';a.click();}} disabled={!image}><Download/>PNG</Button><Button variant="outline" size="sm" title="Download SVG" onClick={async()=>{try{downloadText(name+'.svg',await QRCode.toString(url,{type:'svg',margin:2}),'image/svg+xml');}catch{toast.error('QR download failed');}}}><Download/>SVG</Button><Button variant="ghost" size="icon" title="Copy destination" aria-label="Copy destination" onClick={async()=>{try{await navigator.clipboard.writeText(url);toast.success('Destination copied');}catch{toast.error('Could not copy the destination');}}}><Copy/></Button></div></div>;}
