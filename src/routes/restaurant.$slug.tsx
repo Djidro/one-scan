@@ -10,5 +10,5 @@ export const Route = createFileRoute('/restaurant/$slug')({
   loader:({context,params})=>context.queryClient.ensureQueryData(restaurantQuery(params.slug)),
   head: ({ loaderData,params }) => pageHead(loaderData?.restaurant.name??params.slug, `Explore the current menu, welcome rewards and ordering at ${loaderData?.restaurant.name??params.slug} with ONE SCAN.`),
   component: Restaurant,
-});
+}); 
 function Restaurant() { const {slug}=Route.useParams();const {qr,ref}=Route.useSearch();const {data}=useSuspenseQuery(restaurantQuery(slug));return <CustomerExperience data={data} {...(qr?{qr}:{})} {...(ref?{referralCode:ref}:{})}/>; }
