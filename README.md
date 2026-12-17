@@ -1,5 +1,5 @@
 # ONE SCAN
-
+ 
 QR-based restaurant menus, ordering, loyalty, referrals, campaigns, analytics and an AI menu assistant, for multiple restaurants.
 
 **Stack:** React + TypeScript (TanStack Start, Vite, Tailwind) · Supabase (PostgreSQL, Auth, Storage, Edge Functions) · Google Gemini · no hosting-platform lock-in.
