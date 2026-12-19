@@ -1,4 +1,4 @@
-﻿import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
   Link,
@@ -82,10 +82,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "ONE SCAN â€” Restaurant loyalty" },
+      { title: "ONE SCAN — Restaurant loyalty" },
       { name: "description", content: "Restaurant loyalty, digital menus and customer engagement with ONE SCAN." },
       { name: "author", content: "ONE SCAN" },
-      { property: "og:title", content: "ONE SCAN â€” Restaurant loyalty" },
+      { property: "og:title", content: "ONE SCAN — Restaurant loyalty" },
       { property: "og:description", content: "Turn every visit into a lasting connection with ONE SCAN." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

@@ -1,5 +1,6 @@
-﻿import { z } from 'zod';
+import { z } from 'zod';
 export const DEMO_ID = '11111111-1111-4111-8111-111111111111';
+export const DEMO_METRICS = {customers:2847,qrScans:4562,orders:842,revenue:18426,returning:1087,rewardsClaimed:1244,rewardsRedeemed:412,referrals:84,avgRating:4.8,reviews:284,fiveStar:240};
 // Optional demo photo served from public/images/. If the file is absent the image hides itself.
 export const DEMO_PIZZA_URL = '/images/bella-pizza.jpg';
 export const registrationSchema = z.object({ full_name: z.string().trim().min(2).max(100), email: z.string().trim().email().max(255), phone: z.string().trim().regex(/^\+?[0-9 ()-]{7,25}$/, 'Enter a valid phone number with country code'), birthday: z.string().refine(v => !v || /^\d{4}-\d{2}-\d{2}$/.test(v), 'Enter a valid birthday'), privacy_consent: z.literal(true, { error: 'Privacy consent is required' }), marketing_consent: z.boolean() });

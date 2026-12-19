@@ -1,4 +1,4 @@
-﻿// Server-side Supabase client with the SERVICE-ROLE key: it bypasses row-level security.
+// Server-side Supabase client with the SERVICE-ROLE key: it bypasses row-level security.
 // Use only for trusted admin operations in server functions and server routes, never in
 // browser code. The key must come from a server-only variable (never VITE_*).
 // For user-authenticated queries (with RLS), use the auth middleware instead.
@@ -30,7 +30,7 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 }
 
 function createSupabaseAdminClient() {
-  const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+  const SUPABASE_URL = import.meta.env['VITE_SUPABASE_URL'];
   const SUPABASE_SERVICE_ROLE_KEY = process.env['SUPABASE_SERVICE_ROLE_KEY'];
 
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
