@@ -50,3 +50,13 @@ html,body{overflow-x:hidden;}
 .menu-product-info h3{font-size:12px;}
 .customer-bottom-bar button{font-size:10px;padding-left:7px;padding-right:7px;}
 }
+
+/* Search toolbar, tables and public menu text must not squeeze or overlap. */
+.filters{flex:1;min-width:0;}
+.section-toolbar input{flex:1 1 220px;min-width:0;}
+.customer-cell{min-width:0;}
+.customer-cell>span:last-child{min-width:0;}
+.customer-cell strong,.customer-cell small{overflow-wrap:anywhere;}
+.menu-product-info{min-width:0;}
+.menu-product-info p{overflow-wrap:break-word;}
+@media(max-width:760px){.section-toolbar{align-items:stretch;}.filters{width:100%;}.section-toolbar input{flex-basis:100%;max-width:none;}}
