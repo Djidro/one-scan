@@ -1,5 +1,5 @@
 ﻿import { describe, expect, it } from 'vitest';
-import { canRedeem, orderSchema, registrationSchema, totalCart } from '@/lib/loyalty';
+import { CURRENCIES, canRedeem, money, orderSchema, registrationSchema, totalCart } from '@/lib/loyalty';
 import { csv } from '@/lib/management';
 
 describe('Loyalty safeguards', () => {
@@ -24,6 +24,9 @@ describe('Loyalty safeguards', () => {
   });
   it('calculates item quantities with currency rounding', () => {
     expect(totalCart([{ price: 12.5, quantity: 2 }, { price: 3.25, quantity: 1 }])).toBe(28.25);
+    expect(totalCart([{ price: 1.5, quantity: 1 }, { price: 2.5, quantity: 1 }, { price: 1.2, quantity: 1 }])).toBe(5.2);
+    expect(CURRENCIES).toContain('OMR');
+    expect(money(5.2, 'OMR')).toContain('5.200');
   });
   it('neutralizes spreadsheet formulas in exported customer fields', () => {
     expect(csv([['=1+1', 'a"b', null]])).toBe('"\'=1+1","a""b",""');

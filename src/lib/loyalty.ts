@@ -6,7 +6,8 @@ export const DEMO_PIZZA_URL = '/images/bella-pizza.jpg';
 export const registrationSchema = z.object({ full_name: z.string().trim().min(2).max(100), email: z.string().trim().email().max(255), phone: z.string().trim().regex(/^\+?[0-9 ()-]{7,25}$/, 'Enter a valid phone number with country code'), birthday: z.string().refine(v => !v || /^\d{4}-\d{2}-\d{2}$/.test(v), 'Enter a valid birthday'), privacy_consent: z.literal(true, { error: 'Privacy consent is required' }), marketing_consent: z.boolean() });
 export const orderSchema = z.object({ rid: z.string().uuid(), cart: z.array(z.object({ id: z.string().uuid(), quantity: z.number().int().min(1).max(20) })).min(1).max(50), table_label: z.string().trim().min(1).max(40), request_key: z.string().uuid().optional() });
 export function canRedeem(expiresAt: string, redeemedAt: string | null, now: number) { return redeemedAt === null && Date.parse(expiresAt) > now; }
-export function totalCart(items: { price: number; quantity: number }[]) { return Math.round(items.reduce((sum,i)=>sum+i.price*i.quantity,0)*100)/100; }
+export const CURRENCIES=['OMR','AED','SAR','QAR','KWD','BHD','USD','EUR','GBP'] as const;
+export function totalCart(items: { price: number; quantity: number }[]) { return Math.round(items.reduce((sum,i)=>sum+i.price*i.quantity,0)*1000)/1000; }
 export function money(value: number, currency = 'USD') { return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(value); }
 export const demoCustomers = [
  {id:'1',full_name:'Olivia Martinez',email:'olivia@example.com',visits:12,spend:486,joined:'Today, 10:42 AM',status:'Loyal',initials:'OM'},
