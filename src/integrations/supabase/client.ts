@@ -48,7 +48,12 @@ function createSupabaseClient() {
     ];
     const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. Copy .env.example to .env and fill in your Supabase project values.`;
     console.error(`[Supabase] ${message}`);
-    throw new Error(message);
+    // Do not throw: the public demo dashboard must still render when the host
+    // was built without VITE_* vars (e.g. first Git-based Vercel deploy).
+    // Auth/data calls will fail gracefully until the vars are set + redeployed.
+    return createClient<Database>('https://placeholder.supabase.co', 'placeholder-publishable-key', {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
   }
 
   return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
