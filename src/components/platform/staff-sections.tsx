@@ -96,27 +96,17 @@ export function SalesSection() {
   }, [cartOpen]);
 
   if (!data) return <p className="loading-state">Sign in to make sales.</p>;
-  if (!myShift)
-    return (
-      <section className="panel p-6">
-        <h2 className="text-base font-semibold">Open your shift first</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Sales are recorded on your shift so cash can be checked at close.
-        </p>
-        <Button asChild className="mt-4">
-          <Link to="/manage/$section" params={{ section: "shifts" }}>
-            Go to Shifts
-          </Link>
-        </Button>
-      </section>
-    );
 
   const changeQty = (id: string, delta: number) =>
     setQty((q) => ({ ...q, [id]: Math.min(20, Math.max(0, (q[id] ?? 0) + delta)) }));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!lines.length || !myShift || !data) return;
+    if (!myShift) {
+      toast.error("Open your shift first to complete a sale.");
+      return;
+    }
+    if (!lines.length || !data) return;
     setBusy(true);
     try {
       const number = await sale({
@@ -144,6 +134,22 @@ export function SalesSection() {
 
   return (
     <div className="pos-layout">
+      {!myShift && (
+        <section className="panel pos-shift-banner" role="status">
+          <div>
+            <h2 className="text-base font-semibold">Open your shift to sell</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              You can browse products and build a cart. Complete sale unlocks after opening your
+              shift, so cash can be checked at close.
+            </p>
+          </div>
+          <Button asChild>
+            <Link to="/manage/$section" params={{ section: "shifts" }}>
+              Go to Shifts
+            </Link>
+          </Button>
+        </section>
+      )}
       <section className="pos-catalogue" aria-label="Products">
         <div className="pos-toolbar">
           <label className="pos-search">
@@ -307,8 +313,12 @@ export function SalesSection() {
               </button>
             ))}
           </div>
-          <Button className="pos-complete" disabled={busy || !lines.length}>
-            {busy ? "Saving…" : `Complete sale · ${money(total, currency)}`}
+          <Button className="pos-complete" disabled={busy || !lines.length || !myShift}>
+            {busy
+              ? "Saving…"
+              : !myShift
+                ? "Open shift to complete sale"
+                : `Complete sale · ${money(total, currency)}`}
           </Button>
         </div>
       </form>

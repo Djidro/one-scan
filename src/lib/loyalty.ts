@@ -17,9 +17,9 @@ export const demoCustomers = [
  {id:'5',full_name:'Emma Thompson',email:'emma@example.com',visits:16,spend:672,joined:'Yesterday',status:'VIP',initials:'ET'},
 ];
 export const demoOrders = [
- {id:'demo-order-842',number:842,user_id:'1',customer_name:'Olivia Martinez',items:[{quantity:1,name:'Margherita Pizza'},{quantity:2,name:'San Pellegrino'}],table_number:'Table 04',total:38.5,discount:0,status:'Preparing',created_at:'2026-12-22T09:42:00Z'},
- {id:'demo-order-841',number:841,user_id:'3',customer_name:'Sophie Chen',items:[{quantity:1,name:'Truffle Tagliatelle'}],table_number:'Table 07',total:24,discount:5,status:'Ready',created_at:'2026-12-22T09:18:00Z'},
- {id:'demo-order-840',number:840,user_id:'5',customer_name:'Emma Thompson',items:[{quantity:2,name:'Burrata & Heirloom Tomato'}],table_number:'Collection',total:32,discount:0,status:'Completed',created_at:'2026-12-22T08:56:00Z'},
+ {id:'demo-order-842',number:842,user_id:'1',customer_name:'Olivia Martinez',items:[{quantity:1,name:'Margherita Pizza'},{quantity:2,name:'San Pellegrino'}],table_number:'Table 04',total:38.5,discount:0,status:'Preparing',created_at:'2026-12-22T09:42:00Z',prep_minutes:15,accepted_at:'2026-12-22T09:43:00Z',ready_at:'2026-12-22T09:58:00Z',accepted_by:null},
+ {id:'demo-order-841',number:841,user_id:'3',customer_name:'Sophie Chen',items:[{quantity:1,name:'Truffle Tagliatelle'}],table_number:'Table 07',total:24,discount:5,status:'Ready',created_at:'2026-12-22T09:18:00Z',prep_minutes:10,accepted_at:'2026-12-22T09:19:00Z',ready_at:'2026-12-22T09:29:00Z',accepted_by:null},
+ {id:'demo-order-840',number:840,user_id:'5',customer_name:'Emma Thompson',items:[{quantity:2,name:'Burrata & Heirloom Tomato'}],table_number:'Collection',total:32,discount:0,status:'Completed',created_at:'2026-12-22T08:56:00Z',prep_minutes:null,accepted_at:null,ready_at:null,accepted_by:null},
 ];
 export const demoReferrals = [
  {id:'demo-referral-1',user_id:'1',code:'OLIVIA10',friends:6,qualified:4},

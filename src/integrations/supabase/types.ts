@@ -414,6 +414,10 @@ export type Database = {
           created_by: string | null
           payment_method: string | null
           customer_name: string
+          prep_minutes: number | null
+          accepted_at: string | null
+          ready_at: string | null
+          accepted_by: string | null
         }
         ComputedFields: never
         Insert: {
@@ -424,6 +428,10 @@ export type Database = {
           created_by?: string | null
           payment_method?: string | null
           customer_name?: string
+          prep_minutes?: number | null
+          accepted_at?: string | null
+          ready_at?: string | null
+          accepted_by?: string | null
           created_at?: string
           discount?: number
           id?: string
@@ -445,6 +453,10 @@ export type Database = {
           created_by?: string | null
           payment_method?: string | null
           customer_name?: string
+          prep_minutes?: number | null
+          accepted_at?: string | null
+          ready_at?: string | null
+          accepted_by?: string | null
           created_at?: string
           discount?: number
           id?: string
@@ -995,6 +1007,22 @@ export type Database = {
     }
     Functions: {
       claim_staff_invites: { Args: Record<string, never>; Returns: number }
+      accept_order: { Args: { order_id: string; minutes: number }; Returns: string }
+      get_order_status: {
+        Args: { order_id: string }
+        Returns: {
+          number: number
+          status: string
+          prep_minutes: number | null
+          accepted_at: string | null
+          ready_at: string | null
+          table_number: string
+          total: number
+          restaurant_name: string
+          currency: string
+          created_at: string
+        }[]
+      }
       open_shift: { Args: { rid: string; opening?: number }; Returns: string }
       close_shift: {
         Args: { sid: string; closing: number; shift_notes?: string }

@@ -5,8 +5,12 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import type { Database } from '@/integrations/supabase/types';
 import { orderSchema, registrationSchema } from './loyalty';
 import { cleanEnvValue } from '@/integrations/supabase/env';
+function anonDb(){
+ const url=cleanEnvValue(import.meta.env['VITE_SUPABASE_URL']||process.env['SUPABASE_URL']); const key=cleanEnvValue(import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY']||process.env['SUPABASE_PUBLISHABLE_KEY']); if(!url||!key){console.error('[Supabase] Missing VITE_SUPABASE_URL/VITE_SUPABASE_PUBLISHABLE_KEY (or SUPABASE_* runtime vars)'); return null;}
+ return {url,key};
+}
 export const getPublicRestaurant = createServerFn({method:'GET'}).validator((v: {slug:string})=>z.object({slug:z.string().min(1).max(100)}).parse(v)).handler(async({data})=>{
- const url=cleanEnvValue(import.meta.env['VITE_SUPABASE_URL']||process.env['SUPABASE_URL']); const key=cleanEnvValue(import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY']||process.env['SUPABASE_PUBLISHABLE_KEY']); if(!url||!key){console.error('[Supabase] Missing VITE_SUPABASE_URL/VITE_SUPABASE_PUBLISHABLE_KEY (or SUPABASE_* runtime vars)'); return {restaurant:null,products:[]};}
+ const env=anonDb(); if(!env) return {restaurant:null,products:[]}; const {url,key}=env;
  const db=createClient<Database>(url,key,{auth:{persistSession:false},global:{fetch:(input,init)=>{const h=new Headers(init?.headers);if(key.startsWith('sb_')&&h.get('Authorization')===`Bearer ${key}`)h.delete('Authorization');h.set('apikey',key);return fetch(input,{...init,headers:h});}}});
  const {data:restaurant,error}=await db.rpc('get_public_restaurant',{restaurant_slug:data.slug}).single(); if(error||!restaurant) return {restaurant:null,products:[]};
  const {data:products,error:menuError}=await db.from('menu_products').select('*').eq('restaurant_id',restaurant.id).eq('available',true).order('created_at');if(menuError)throw new Error(menuError.message); return {restaurant,products:products??[]};
@@ -58,7 +62,15 @@ export const registerCustomer = createServerFn({method:'POST'}).middleware([requ
  const {error}=await context.supabase.rpc('register_loyalty',{rid:data.restaurant_id,customer_name:data.full_name,customer_email:data.email,customer_phone:data.phone,...(data.birthday?{customer_birthday:data.birthday}:{}),marketing:data.marketing_consent,referral_code:data.referral_code});if(error)throw new Error(error.code==='23505'?'You are already registered with this restaurant.':error.message);
  const {data:reward,error:rewardError}=await context.supabase.from('rewards').select('*').eq('restaurant_id',data.restaurant_id).eq('user_id',context.userId).eq('kind','welcome').single();if(rewardError)throw new Error(rewardError.message);return reward;
 });
-export const submitOrder = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).validator((v:unknown)=>orderSchema.parse(v)).handler(async({context,data})=>{const {data:number,error}=await context.supabase.rpc('place_order',data);if(error)throw new Error(error.message);return number;});
+export const submitOrder = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).validator((v:unknown)=>orderSchema.parse(v)).handler(async({context,data})=>{const {data:number,error}=await context.supabase.rpc('place_order',data);if(error)throw new Error(error.message);const {data:row}=await context.supabase.from('orders').select('id').eq('restaurant_id',data.rid).eq('user_id',context.userId).eq('number',number).maybeSingle();return {number,id:row?.id??null};});
+// Public, customer-safe tracking by exact order uuid (see get_order_status RPC).
+export const getOrderStatus = createServerFn({method:'POST'}).validator((v:unknown)=>z.object({order_id:z.string().uuid()}).parse(v)).handler(async({data})=>{
+ const env=anonDb(); if(!env) return null; const {url,key}=env;
+ const db=createClient<Database>(url,key,{auth:{persistSession:false},global:{fetch:(input,init)=>{const h=new Headers(init?.headers);if(key.startsWith('sb_')&&h.get('Authorization')===`Bearer ${key}`)h.delete('Authorization');h.set('apikey',key);return fetch(input,{...init,headers:h});}}});
+ const {data:rows,error}=await db.rpc('get_order_status',{order_id:data.order_id});
+ if(error)throw new Error(error.message);
+ return rows?.[0]??null;
+});
 export const createRestaurant = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).validator((v:unknown)=>z.object({name:z.string().trim().min(2).max(100),currency:z.enum(['OMR','AED','SAR','QAR','KWD','BHD','USD','EUR','GBP'])}).parse(v)).handler(async({context,data})=>{
  const slug=data.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+crypto.randomUUID().slice(0,6);const {data:r,error}=await context.supabase.from('restaurants').insert({...data,slug,owner_id:context.userId}).select().single();if(error)throw new Error(error.message);return r;
 });

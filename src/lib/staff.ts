@@ -83,3 +83,51 @@ export function filterPosProducts<T extends PosProduct>(
 export function cartCount(lines: { quantity: number }[]): number {
   return lines.reduce((n, l) => n + l.quantity, 0);
 }
+
+/** Prep-time choices a waiter picks when accepting a QR table order. */
+export const PREP_MINUTE_OPTIONS = [5, 10, 15, 20, 30] as const;
+
+export function isValidPrepMinutes(minutes: number): boolean {
+  return Number.isInteger(minutes) && minutes >= 1 && minutes <= 120;
+}
+
+/** Waiters may only toggle menu availability; owner edits everything. */
+export function canEditMenu(role: WorkspaceRole): boolean {
+  return role === "owner";
+}
+
+export type OrderTrackingState =
+  "waiting" | "preparing" | "ready" | "completed" | "cancelled" | "unknown";
+
+export function orderTrackingState(status: string): OrderTrackingState {
+  switch (status) {
+    case "Pending":
+    case "Confirmed":
+      return "waiting";
+    case "Preparing":
+      return "preparing";
+    case "Ready":
+      return "ready";
+    case "Completed":
+      return "completed";
+    case "Cancelled":
+      return "cancelled";
+    default:
+      return "unknown";
+  }
+}
+
+/** Seconds left until ready_at (never negative); null when no ready time. */
+export function countdownSeconds(readyAt: string | null | undefined, nowMs: number): number | null {
+  if (!readyAt) return null;
+  const target = Date.parse(readyAt);
+  if (Number.isNaN(target)) return null;
+  return Math.max(0, Math.ceil((target - nowMs) / 1000));
+}
+
+export function formatCountdown(totalSeconds: number): string {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  const m = Math.floor(s / 60);
+  const rest = s % 60;
+  return `${String(m).padStart(2, "0")}:${String(rest).padStart(2, "0")}`;
+}

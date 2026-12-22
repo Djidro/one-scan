@@ -7,6 +7,12 @@ import {
   posTotal,
   shiftSummary,
   visibleSections,
+  canEditMenu,
+  countdownSeconds,
+  formatCountdown,
+  isValidPrepMinutes,
+  orderTrackingState,
+  PREP_MINUTE_OPTIONS,
 } from "@/lib/staff";
 import { sections, type Section } from "@/lib/management";
 
@@ -87,5 +93,36 @@ describe("POS catalogue", () => {
   it("counts cart items", () => {
     expect(cartCount([{ quantity: 2 }, { quantity: 3 }])).toBe(5);
     expect(cartCount([])).toBe(0);
+  });
+});
+
+describe("order acceptance countdown", () => {
+  it("offers preset prep minutes and validates custom 1-120", () => {
+    expect(PREP_MINUTE_OPTIONS).toEqual([5, 10, 15, 20, 30]);
+    expect(isValidPrepMinutes(1)).toBe(true);
+    expect(isValidPrepMinutes(120)).toBe(true);
+    expect(isValidPrepMinutes(0)).toBe(false);
+    expect(isValidPrepMinutes(121)).toBe(false);
+    expect(isValidPrepMinutes(7.5)).toBe(false);
+  });
+  it("maps order status to customer tracking state", () => {
+    expect(orderTrackingState("Pending")).toBe("waiting");
+    expect(orderTrackingState("Preparing")).toBe("preparing");
+    expect(orderTrackingState("Ready")).toBe("ready");
+    expect(orderTrackingState("Completed")).toBe("completed");
+    expect(orderTrackingState("Cancelled")).toBe("cancelled");
+  });
+  it("counts down to ready_at, never negative", () => {
+    const ready = "2026-12-23T01:15:00.000Z";
+    expect(countdownSeconds(ready, Date.parse("2026-12-23T01:00:00.000Z"))).toBe(900);
+    expect(countdownSeconds(ready, Date.parse("2026-12-23T01:16:00.000Z"))).toBe(0);
+    expect(countdownSeconds(null, Date.now())).toBeNull();
+    expect(formatCountdown(900)).toBe("15:00");
+    expect(formatCountdown(65)).toBe("01:05");
+    expect(formatCountdown(0)).toBe("00:00");
+  });
+  it("waiter cannot edit menu, owner can", () => {
+    expect(canEditMenu("waiter")).toBe(false);
+    expect(canEditMenu("owner")).toBe(true);
   });
 });
