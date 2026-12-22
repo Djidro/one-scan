@@ -1,11 +1,12 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Banknote, Coffee, CreditCard, Minus, Plus, Search, ShoppingCart, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { money } from "@/lib/loyalty";
-import { posTotal, shiftSummary } from "@/lib/staff";
+import { cartCount, filterPosProducts, posCategories, posTotal, shiftSummary } from "@/lib/staff";
 import {
   inviteWaiter,
   removeWaiter,
@@ -26,6 +27,33 @@ function useStaffData() {
   return { workspace, user, data, refresh };
 }
 
+function ProductImage({
+  product,
+  className,
+}: {
+  product: { name: string; category: string; image_url?: string | null };
+  className: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  if (product.image_url && !failed)
+    return (
+      <img
+        className={className}
+        src={product.image_url}
+        alt={product.name}
+        loading="lazy"
+        onError={() => setFailed(true)}
+      />
+    );
+  return (
+    <span className={`${className} pos-placeholder`} aria-hidden="true">
+      <Coffee />
+      <strong>{product.name.trim().charAt(0).toUpperCase() || "S"}</strong>
+      <small>{product.category}</small>
+    </span>
+  );
+}
+
 export function SalesSection() {
   const { data, user, refresh } = useStaffData();
   const sale = useServerFn(placePosSale);
@@ -34,16 +62,38 @@ export function SalesSection() {
   const [customer, setCustomer] = useState("");
   const [payment, setPayment] = useState<"cash" | "card">("cash");
   const [busy, setBusy] = useState(false);
-  const products = useMemo(
-    () => (data?.products ?? []).filter((p) => p.available),
-    [data?.products],
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("All");
+  const [cartOpen, setCartOpen] = useState(false);
+  const products = useMemo(() => data?.products ?? [], [data?.products]);
+  const categories = useMemo(() => posCategories(products), [products]);
+  const visible = useMemo(
+    () => filterPosProducts(products, category, search),
+    [products, category, search],
   );
   const lines = products
-    .filter((p) => (qty[p.id] ?? 0) > 0)
-    .map((p) => ({ id: p.id, name: p.name, price: Number(p.price), quantity: qty[p.id] ?? 0 }));
+    .filter((p) => p.available && (qty[p.id] ?? 0) > 0)
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      category: p.category,
+      image_url: p.image_url,
+      price: Number(p.price),
+      quantity: qty[p.id] ?? 0,
+    }));
   const total = posTotal(lines);
+  const count = cartCount(lines);
   const myShift = data?.shifts.find((s) => s.user_id === user?.id && s.status === "open");
   const currency = data?.restaurant.currency ?? "OMR";
+
+  useEffect(() => {
+    if (!cartOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setCartOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [cartOpen]);
 
   if (!data) return <p className="loading-state">Sign in to make sales.</p>;
   if (!myShift)
@@ -60,6 +110,9 @@ export function SalesSection() {
         </Button>
       </section>
     );
+
+  const changeQty = (id: string, delta: number) =>
+    setQty((q) => ({ ...q, [id]: Math.min(20, Math.max(0, (q[id] ?? 0) + delta)) }));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -80,6 +133,7 @@ export function SalesSection() {
       setQty({});
       setTable("");
       setCustomer("");
+      setCartOpen(false);
       await refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Sale failed");
@@ -89,98 +143,187 @@ export function SalesSection() {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-      <section className="panel p-4">
-        <h2 className="mb-3 text-sm font-semibold">Tap items</h2>
-        {!products.length && (
-          <p className="text-sm text-muted-foreground">No available menu items yet.</p>
+    <div className="pos-layout">
+      <section className="pos-catalogue" aria-label="Products">
+        <div className="pos-toolbar">
+          <label className="pos-search">
+            <Search aria-hidden="true" />
+            <input
+              aria-label="Search products"
+              placeholder="Search items…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
+          <nav className="pos-categories" aria-label="Product categories">
+            {categories.map((c) => (
+              <button
+                key={c}
+                type="button"
+                className={c === category ? "active" : ""}
+                aria-pressed={c === category}
+                onClick={() => setCategory(c)}
+              >
+                {c}
+              </button>
+            ))}
+          </nav>
+        </div>
+        {!visible.length && (
+          <p className="pos-empty">
+            {products.length ? "No products found." : "No menu items yet."}
+          </p>
         )}
-        <div className="grid gap-2 sm:grid-cols-2">
-          {products.map((p) => (
-            <div
-              key={p.id}
-              className="flex items-center justify-between gap-2 rounded-lg border border-border p-3"
+        <div className="pos-grid">
+          {visible.map((p) => {
+            const inCart = qty[p.id] ?? 0;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                className={`pos-card${inCart ? " selected" : ""}`}
+                disabled={!p.available}
+                aria-label={
+                  p.available
+                    ? `Add ${p.name}, ${money(Number(p.price), currency)}`
+                    : `${p.name} sold out`
+                }
+                onClick={() => changeQty(p.id, 1)}
+              >
+                <span className="pos-card-media">
+                  <ProductImage product={p} className="pos-card-image" />
+                  {inCart > 0 && <span className="pos-qty-badge">{inCart}</span>}
+                  {!p.available && <span className="pos-soldout">Sold out</span>}
+                </span>
+                <span className="pos-card-body">
+                  <strong>{p.name}</strong>
+                  <small>{p.category}</small>
+                  <span className="pos-card-price">{money(Number(p.price), currency)}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {cartOpen && (
+        <button
+          type="button"
+          className="pos-cart-backdrop"
+          aria-label="Close cart"
+          onClick={() => setCartOpen(false)}
+        />
+      )}
+      <form
+        className={`pos-cart${cartOpen ? " open" : ""}`}
+        onSubmit={submit}
+        aria-label="Cart and checkout"
+      >
+        <div className="pos-cart-head">
+          <h2>
+            <ShoppingCart aria-hidden="true" /> Cart ({count})
+          </h2>
+          <div className="pos-cart-head-actions">
+            {count > 0 && (
+              <button type="button" onClick={() => setQty({})}>
+                Clear
+              </button>
+            )}
+            <button
+              type="button"
+              className="pos-cart-close"
+              aria-label="Close cart"
+              onClick={() => setCartOpen(false)}
             >
-              <div className="min-w-0">
-                <strong className="block truncate text-sm">{p.name}</strong>
-                <small className="text-muted-foreground">{money(Number(p.price), currency)}</small>
+              <X />
+            </button>
+          </div>
+        </div>
+        <div className="pos-cart-lines">
+          {!lines.length && <p className="pos-empty">Tap a product to add it.</p>}
+          {lines.map((l) => (
+            <div key={l.id} className="pos-cart-line">
+              <ProductImage product={l} className="pos-cart-thumb" />
+              <div className="pos-cart-line-info">
+                <strong>{l.name}</strong>
+                <small>{money(l.price, currency)} each</small>
+                <span className="pos-stepper">
+                  <button
+                    type="button"
+                    aria-label={`Remove one ${l.name}`}
+                    onClick={() => changeQty(l.id, -1)}
+                  >
+                    <Minus />
+                  </button>
+                  <span aria-label={`Quantity ${l.quantity}`}>{l.quantity}</span>
+                  <button
+                    type="button"
+                    aria-label={`Add one ${l.name}`}
+                    onClick={() => changeQty(l.id, 1)}
+                  >
+                    <Plus />
+                  </button>
+                </span>
               </div>
-              <div className="flex items-center gap-1">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-label={`Remove ${p.name}`}
-                  onClick={() => setQty((q) => ({ ...q, [p.id]: Math.max(0, (q[p.id] ?? 0) - 1) }))}
-                >
-                  −
-                </Button>
-                <span className="w-6 text-center text-sm">{qty[p.id] ?? 0}</span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-label={`Add ${p.name}`}
-                  onClick={() =>
-                    setQty((q) => ({ ...q, [p.id]: Math.min(20, (q[p.id] ?? 0) + 1) }))
-                  }
-                >
-                  +
-                </Button>
-              </div>
+              <strong className="pos-cart-line-total">
+                {money(l.price * l.quantity, currency)}
+              </strong>
             </div>
           ))}
         </div>
-      </section>
-      <form className="panel h-fit p-4" onSubmit={submit}>
-        <h2 className="text-sm font-semibold">Sale</h2>
-        {lines.map((l) => (
-          <p key={l.id} className="mt-2 flex justify-between text-sm">
-            <span>
-              {l.quantity} × {l.name}
-            </span>
-            <span>{money(l.price * l.quantity, currency)}</span>
+        <div className="pos-cart-foot">
+          <p>
+            <span>Subtotal</span>
+            <span>{money(total, currency)}</span>
           </p>
-        ))}
-        <p className="mt-3 flex justify-between border-t border-border pt-3 font-semibold">
-          <span>Total</span>
-          <span>{money(total, currency)}</span>
-        </p>
-        <label className="mt-3 block text-xs">
-          Table (optional)
-          <input
-            className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm"
-            value={table}
-            maxLength={40}
-            onChange={(e) => setTable(e.target.value)}
-            placeholder="Table 4 / Counter"
-          />
-        </label>
-        <label className="mt-3 block text-xs">
-          Customer name (optional)
-          <input
-            className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm"
-            value={customer}
-            maxLength={100}
-            onChange={(e) => setCustomer(e.target.value)}
-          />
-        </label>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          {(["cash", "card"] as const).map((m) => (
-            <Button
-              key={m}
-              type="button"
-              variant={payment === m ? "default" : "outline"}
-              onClick={() => setPayment(m)}
-            >
-              {m === "cash" ? "Cash" : "Card"}
-            </Button>
-          ))}
+          <p className="pos-total">
+            <span>Total</span>
+            <span>{money(total, currency)}</span>
+          </p>
+          <label>
+            Table (optional)
+            <input
+              value={table}
+              maxLength={40}
+              onChange={(e) => setTable(e.target.value)}
+              placeholder="Table 4 / Counter"
+            />
+          </label>
+          <label>
+            Customer name (optional)
+            <input value={customer} maxLength={100} onChange={(e) => setCustomer(e.target.value)} />
+          </label>
+          <div className="pos-payment" role="group" aria-label="Payment method">
+            {(["cash", "card"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={payment === m ? "active" : ""}
+                aria-pressed={payment === m}
+                onClick={() => setPayment(m)}
+              >
+                {m === "cash" ? <Banknote /> : <CreditCard />}
+                {m === "cash" ? "Cash" : "Card"}
+              </button>
+            ))}
+          </div>
+          <Button className="pos-complete" disabled={busy || !lines.length}>
+            {busy ? "Saving…" : `Complete sale · ${money(total, currency)}`}
+          </Button>
         </div>
-        <Button className="mt-4 w-full" disabled={busy || !lines.length}>
-          {busy ? "Saving…" : `Complete sale · ${money(total, currency)}`}
-        </Button>
       </form>
+
+      <button
+        type="button"
+        className="pos-floating-cart"
+        aria-expanded={cartOpen}
+        aria-label={`Open cart, ${count} items, ${money(total, currency)}`}
+        onClick={() => setCartOpen(true)}
+      >
+        <ShoppingCart aria-hidden="true" />
+        <span>Cart ({count})</span>
+        <strong>{money(total, currency)}</strong>
+      </button>
     </div>
   );
 }

@@ -55,3 +55,31 @@ export function shiftSummary(
 export function posTotal(lines: { price: number; quantity: number }[]): number {
   return Math.round(lines.reduce((n, l) => n + l.price * l.quantity, 0) * 1000) / 1000;
 }
+
+export type PosProduct = {
+  name: string;
+  category: string;
+  description?: string | null;
+  available: boolean;
+};
+
+export function posCategories(products: PosProduct[]): string[] {
+  return ["All", ...new Set(products.map((p) => p.category).filter(Boolean))];
+}
+
+export function filterPosProducts<T extends PosProduct>(
+  products: T[],
+  category: string,
+  search: string,
+): T[] {
+  const q = search.trim().toLowerCase();
+  return products.filter(
+    (p) =>
+      (category === "All" || p.category === category) &&
+      (!q || `${p.name} ${p.category} ${p.description ?? ""}`.toLowerCase().includes(q)),
+  );
+}
+
+export function cartCount(lines: { quantity: number }[]): number {
+  return lines.reduce((n, l) => n + l.quantity, 0);
+}

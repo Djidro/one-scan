@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { canAccessSection, posTotal, shiftSummary, visibleSections } from "@/lib/staff";
+import {
+  canAccessSection,
+  cartCount,
+  filterPosProducts,
+  posCategories,
+  posTotal,
+  shiftSummary,
+  visibleSections,
+} from "@/lib/staff";
 import { sections, type Section } from "@/lib/management";
 
 describe("waiter role access", () => {
@@ -56,5 +64,28 @@ describe("POS total", () => {
         { price: 0.333, quantity: 3 },
       ]),
     ).toBe(3.999);
+  });
+});
+
+describe("POS catalogue", () => {
+  const products = [
+    { name: "Spanish Latte", category: "Coffee", description: "Iced", available: true },
+    { name: "Croissant", category: "Bakery", description: "Butter", available: false },
+    { name: "V60", category: "Coffee", description: "Filter", available: true },
+  ];
+  it("lists categories with All first, no duplicates", () => {
+    expect(posCategories(products)).toEqual(["All", "Coffee", "Bakery"]);
+  });
+  it("filters by category and search, keeps sold-out visible", () => {
+    expect(filterPosProducts(products, "Coffee", "").map((p) => p.name)).toEqual([
+      "Spanish Latte",
+      "V60",
+    ]);
+    expect(filterPosProducts(products, "All", "butter").map((p) => p.name)).toEqual(["Croissant"]);
+    expect(filterPosProducts(products, "Bakery", "latte")).toEqual([]);
+  });
+  it("counts cart items", () => {
+    expect(cartCount([{ quantity: 2 }, { quantity: 3 }])).toBe(5);
+    expect(cartCount([])).toBe(0);
   });
 });
