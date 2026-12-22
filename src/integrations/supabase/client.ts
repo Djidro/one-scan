@@ -4,6 +4,7 @@
 // Import like this:  import { supabase } from "@/integrations/supabase/client";
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
+import { cleanEnvValue } from './env';
 
 function isNewSupabaseApiKey(value: string): boolean {
   return value.startsWith('sb_publishable_') || value.startsWith('sb_secret_');
@@ -37,9 +38,9 @@ function serverEnv(name: string): string | undefined {
 function createSupabaseClient() {
   // Client bundle: Vite replaces import.meta.env at build time.
   // SSR/server runtime: fall back to process.env.
-  const SUPABASE_URL = import.meta.env['VITE_SUPABASE_URL'] || serverEnv('SUPABASE_URL');
+  const SUPABASE_URL = cleanEnvValue(import.meta.env['VITE_SUPABASE_URL'] || serverEnv('SUPABASE_URL'));
   const SUPABASE_PUBLISHABLE_KEY =
-    import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY'] || serverEnv('SUPABASE_PUBLISHABLE_KEY');
+    cleanEnvValue(import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY'] || serverEnv('SUPABASE_PUBLISHABLE_KEY'));
 
   if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
     const missing = [

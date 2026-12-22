@@ -4,8 +4,9 @@ import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import type { Database } from '@/integrations/supabase/types';
 import { orderSchema, registrationSchema } from './loyalty';
+import { cleanEnvValue } from '@/integrations/supabase/env';
 export const getPublicRestaurant = createServerFn({method:'GET'}).validator((v: {slug:string})=>z.object({slug:z.string().min(1).max(100)}).parse(v)).handler(async({data})=>{
- const url=import.meta.env['VITE_SUPABASE_URL']||process.env['SUPABASE_URL']; const key=import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY']||process.env['SUPABASE_PUBLISHABLE_KEY']; if(!url||!key){console.error('[Supabase] Missing VITE_SUPABASE_URL/VITE_SUPABASE_PUBLISHABLE_KEY (or SUPABASE_* runtime vars)'); return {restaurant:null,products:[]};}
+ const url=cleanEnvValue(import.meta.env['VITE_SUPABASE_URL']||process.env['SUPABASE_URL']); const key=cleanEnvValue(import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY']||process.env['SUPABASE_PUBLISHABLE_KEY']); if(!url||!key){console.error('[Supabase] Missing VITE_SUPABASE_URL/VITE_SUPABASE_PUBLISHABLE_KEY (or SUPABASE_* runtime vars)'); return {restaurant:null,products:[]};}
  const db=createClient<Database>(url,key,{auth:{persistSession:false},global:{fetch:(input,init)=>{const h=new Headers(init?.headers);if(key.startsWith('sb_')&&h.get('Authorization')===`Bearer ${key}`)h.delete('Authorization');h.set('apikey',key);return fetch(input,{...init,headers:h});}}});
  const {data:restaurant,error}=await db.rpc('get_public_restaurant',{restaurant_slug:data.slug}).single(); if(error||!restaurant) return {restaurant:null,products:[]};
  const {data:products,error:menuError}=await db.from('menu_products').select('*').eq('restaurant_id',restaurant.id).order('created_at');if(menuError)throw new Error(menuError.message); return {restaurant,products:products??[]};
