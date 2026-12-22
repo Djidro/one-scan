@@ -8,7 +8,7 @@ const restaurantQuery=(slug:string)=>queryOptions({queryKey:['public-restaurant'
 export const Route = createFileRoute('/restaurant/$slug')({
   validateSearch:z.object({qr:z.string().uuid().optional().catch(undefined),ref:z.string().max(20).optional().catch(undefined)}),
   loader:({context,params})=>context.queryClient.ensureQueryData(restaurantQuery(params.slug)),
-  head: ({ loaderData,params }) => pageHead(loaderData?.restaurant.name??params.slug, `Explore the current menu, welcome rewards and ordering at ${loaderData?.restaurant.name??params.slug} with ONE SCAN.`),
+  head: ({ loaderData,params }) => pageHead(loaderData?.restaurant?.name??params.slug, `Explore the current menu, welcome rewards and ordering at ${loaderData?.restaurant?.name??params.slug} with ONE SCAN.`),
   component: Restaurant,
   errorComponent: RestaurantError,
 });
@@ -20,4 +20,4 @@ function RestaurantError({error,reset}:ErrorComponentProps){
  <div className="mt-6 flex flex-wrap justify-center gap-2">{!notFound&&<button onClick={reset} className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Try again</button>}<Link to="/" className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground">Go home</Link></div>
  </div></div>;
 }
-function Restaurant() { const {slug}=Route.useParams();const {qr,ref}=Route.useSearch();const {data}=useSuspenseQuery(restaurantQuery(slug));return <CustomerExperience data={data} {...(qr?{qr}:{})} {...(ref?{referralCode:ref}:{})}/>; }
+function Restaurant() { const {slug}=Route.useParams();const {qr,ref}=Route.useSearch();const {data}=useSuspenseQuery(restaurantQuery(slug));if(!data.restaurant)return <div className="flex min-h-screen items-center justify-center bg-background px-4"><div className="max-w-md text-center"><h1 className="text-2xl font-semibold text-foreground">Restaurant not found</h1><p className="mt-2 text-sm text-muted-foreground">This restaurant link does not exist or is no longer available. Check the QR code or link and try again.</p><div className="mt-6"><Link to="/" className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground">Go home</Link></div></div></div>;return <CustomerExperience data={{restaurant:data.restaurant,products:data.products}} {...(qr?{qr}:{})} {...(ref?{referralCode:ref}:{})}/>; }

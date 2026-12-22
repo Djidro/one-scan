@@ -16,7 +16,7 @@ import { recordScan } from '@/lib/scan';
 import { registrationSchema, totalCart, money, canRedeem, DEMO_PIZZA_URL } from '@/lib/loyalty';
 import { downloadText } from '@/lib/management';
 import { supabase } from '@/integrations/supabase/client';
-type PublicRestaurant = Awaited<ReturnType<typeof getPublicRestaurant>>;
+type PublicRestaurant = {restaurant:NonNullable<Awaited<ReturnType<typeof getPublicRestaurant>>['restaurant']>;products:Awaited<ReturnType<typeof getPublicRestaurant>>['products']};
 type Product = PublicRestaurant['products'][number];
 type Cart = {id:string;quantity:number}[];
 type View='cart'|'registration'|'account'|'orders'|'assistant'|'privacy'|'feedback'|null;

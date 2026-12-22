@@ -7,7 +7,7 @@ import { orderSchema, registrationSchema } from './loyalty';
 export const getPublicRestaurant = createServerFn({method:'GET'}).validator((v: {slug:string})=>z.object({slug:z.string().min(1).max(100)}).parse(v)).handler(async({data})=>{
  const url=import.meta.env['VITE_SUPABASE_URL']; const key=import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY']; if(!url||!key) throw new Error('Restaurant service unavailable');
  const db=createClient<Database>(url,key,{auth:{persistSession:false},global:{fetch:(input,init)=>{const h=new Headers(init?.headers);if(key.startsWith('sb_')&&h.get('Authorization')===`Bearer ${key}`)h.delete('Authorization');h.set('apikey',key);return fetch(input,{...init,headers:h});}}});
- const {data:restaurant,error}=await db.rpc('get_public_restaurant',{restaurant_slug:data.slug}).single(); if(error||!restaurant) throw new Error('Restaurant not found');
+ const {data:restaurant,error}=await db.rpc('get_public_restaurant',{restaurant_slug:data.slug}).single(); if(error||!restaurant) return {restaurant:null,products:[]};
  const {data:products,error:menuError}=await db.from('menu_products').select('*').eq('restaurant_id',restaurant.id).order('created_at');if(menuError)throw new Error(menuError.message); return {restaurant,products:products??[]};
 });
 export const getWorkspace = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).validator((v:{restaurant_id?:string})=>z.object({restaurant_id:z.string().uuid().optional()}).parse(v)).handler(async({context,data})=>{
