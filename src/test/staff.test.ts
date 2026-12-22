@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { canAccessSection, posTotal, shiftSummary, visibleSections } from "@/lib/staff";
+import { sections, type Section } from "@/lib/management";
+
+describe("waiter role access", () => {
+  it("waiter can open sales, orders, menu, shifts only", () => {
+    for (const s of ["sales", "orders", "menu", "shifts"] as Section[])
+      expect(canAccessSection("waiter", s)).toBe(true);
+    for (const s of [
+      "customers",
+      "qr-codes",
+      "rewards",
+      "campaigns",
+      "automation",
+      "referrals",
+      "feedback",
+      "analytics",
+      "settings",
+      "staff",
+    ] as Section[])
+      expect(canAccessSection("waiter", s)).toBe(false);
+  });
+  it("owner can open every section", () => {
+    const all = Object.keys(sections) as Section[];
+    expect(visibleSections("owner", all)).toEqual(all);
+    expect(visibleSections("waiter", all).sort()).toEqual(
+      ["menu", "orders", "sales", "shifts"].sort(),
+    );
+  });
+});
+
+describe("shift summary", () => {
+  it("counts completed sales on the shift and expected cash", () => {
+    const orders = [
+      { shift_id: "s1", status: "Completed", total: 10.5, payment_method: "cash" },
+      { shift_id: "s1", status: "Completed", total: 4.25, payment_method: "card" },
+      { shift_id: "s1", status: "Cancelled", total: 99, payment_method: "cash" },
+      { shift_id: "s2", status: "Completed", total: 7, payment_method: "cash" },
+      { shift_id: null, status: "Completed", total: 3, payment_method: null },
+    ];
+    expect(shiftSummary(orders, "s1", 20)).toEqual({
+      orderCount: 2,
+      totalSales: 14.75,
+      cashSales: 10.5,
+      cardSales: 4.25,
+      expectedCash: 30.5,
+    });
+  });
+});
+
+describe("POS total", () => {
+  it("uses 3-decimal money", () => {
+    expect(
+      posTotal([
+        { price: 1.5, quantity: 2 },
+        { price: 0.333, quantity: 3 },
+      ]),
+    ).toBe(3.999);
+  });
+});

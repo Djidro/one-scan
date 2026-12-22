@@ -410,12 +410,20 @@ export type Database = {
           user_id: string
           request_key: string | null
           cart_hash: string | null
+          shift_id: string | null
+          created_by: string | null
+          payment_method: string | null
+          customer_name: string
         }
         ComputedFields: never
         Insert: {
           completed_at?: string | null
           request_key?: string | null
           cart_hash?: string | null
+          shift_id?: string | null
+          created_by?: string | null
+          payment_method?: string | null
+          customer_name?: string
           created_at?: string
           discount?: number
           id?: string
@@ -433,6 +441,10 @@ export type Database = {
           completed_at?: string | null
           request_key?: string | null
           cart_hash?: string | null
+          shift_id?: string | null
+          created_by?: string | null
+          payment_method?: string | null
+          customer_name?: string
           created_at?: string
           discount?: number
           id?: string
@@ -769,6 +781,102 @@ export type Database = {
         }
         Relationships: []
       }
+      restaurant_staff: {
+        Row: {
+          id: string
+          restaurant_id: string
+          email: string
+          user_id: string | null
+          role: string
+          invited_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          restaurant_id: string
+          email: string
+          user_id?: string | null
+          role?: string
+          invited_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          restaurant_id?: string
+          email?: string
+          user_id?: string | null
+          role?: string
+          invited_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "restaurant_staff_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shifts: {
+        Row: {
+          id: string
+          restaurant_id: string
+          user_id: string
+          status: string
+          opened_at: string
+          closed_at: string | null
+          opening_cash: number
+          closing_cash: number | null
+          expected_total: number | null
+          order_count: number
+          notes: string
+          created_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          restaurant_id: string
+          user_id: string
+          status?: string
+          opened_at?: string
+          closed_at?: string | null
+          opening_cash?: number
+          closing_cash?: number | null
+          expected_total?: number | null
+          order_count?: number
+          notes?: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          restaurant_id?: string
+          user_id?: string
+          status?: string
+          opened_at?: string
+          closed_at?: string | null
+          opening_cash?: number
+          closing_cash?: number | null
+          expected_total?: number | null
+          order_count?: number
+          notes?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shifts_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rewards: {
         Row: {
           code: string
@@ -886,6 +994,23 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_staff_invites: { Args: Record<string, never>; Returns: number }
+      open_shift: { Args: { rid: string; opening?: number }; Returns: string }
+      close_shift: {
+        Args: { sid: string; closing: number; shift_notes?: string }
+        Returns: undefined
+      }
+      place_pos_order: {
+        Args: {
+          rid: string
+          cart: Json
+          table_label: string
+          customer_label: string
+          payment: string
+          sid: string
+        }
+        Returns: number
+      }
       apply_order_reward: {
         Args: { oid: string; reward_code: string }
         Returns: number

@@ -60,3 +60,19 @@ html,body{overflow-x:hidden;}
 .menu-product-info{min-width:0;}
 .menu-product-info p{overflow-wrap:break-word;}
 @media(max-width:760px){.section-toolbar{align-items:stretch;}.filters{width:100%;}.section-toolbar input{flex-basis:100%;max-width:none;}}
+
+/* StampFlow sign-in gate: dark purple/black glass (design reference 2026-12-23). */
+.stampflow-gate{background:radial-gradient(60% 50% at 0% 0%,rgba(124,58,237,.45),transparent 60%),radial-gradient(50% 40% at 100% 100%,rgba(124,58,237,.35),transparent 60%),#070510;color:#f5f3ff;}
+.stampflow-gate .brand{color:#fff;}
+.stampflow-gate .brand-mark{color:#a855f7;}
+.stampflow-gate .brand-tagline{color:#a79fc4;letter-spacing:.35em;}
+.stampflow-gate-card{background:rgba(20,16,38,.72);border:1px solid rgba(168,85,247,.45);border-radius:24px;box-shadow:0 24px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06);backdrop-filter:blur(14px);color:#f5f3ff;text-align:center;}
+.stampflow-gate-card h1{color:#fff;}
+.stampflow-gate-card p{color:#b8b2d6;}
+.stampflow-gate-card .gate-accent{color:#a855f7;}
+.stampflow-gate-card .gate-icon{margin:0 auto 14px;width:64px;height:64px;border:1.5px solid rgba(168,85,247,.7);border-radius:999px;display:grid;place-items:center;color:#fff;}
+.stampflow-gate-card button[type="submit"],.stampflow-gate-card>a,.stampflow-gate-card>button:first-of-type{background:linear-gradient(90deg,#7c3aed,#a855f7);color:#fff;border:none;}
+.stampflow-gate-card label{text-align:left;color:#d8d3f2;}
+.stampflow-gate-card input{background:rgba(255,255,255,.06);border-color:rgba(168,85,247,.35);color:#fff;}
+.gate-demo-note{margin-top:14px;text-align:center;font-size:11px;color:#8f87b3;}
+.gate-footer{margin-top:22px;text-align:center;font-size:10px;letter-spacing:.35em;color:#8f87b3;}

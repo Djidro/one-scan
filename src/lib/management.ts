@@ -1,5 +1,5 @@
 ﻿import { z } from 'zod';
-export const sections = { customers: 'Customers', 'qr-codes': 'QR Codes', menu: 'Menu Management', orders: 'Orders', rewards: 'Rewards', campaigns: 'Campaigns', automation: 'Automation', referrals: 'Referrals', feedback: 'Feedback', analytics: 'Analytics', settings: 'Settings' };
+export const sections = { sales: 'Sales (POS)', shifts: 'Shifts', staff: 'Staff', customers: 'Customers', 'qr-codes': 'QR Codes', menu: 'Menu Management', orders: 'Orders', rewards: 'Rewards', campaigns: 'Campaigns', automation: 'Automation', referrals: 'Referrals', feedback: 'Feedback', analytics: 'Analytics', settings: 'Settings' };
 export type Section = keyof typeof sections;
 export const orderStatuses = ['Pending', 'Confirmed', 'Preparing', 'Ready', 'Completed', 'Cancelled'] as const;
 export const productSchema = z.object({ id: z.string().uuid().optional(), restaurant_id: z.string().uuid(), name: z.string().trim().min(1).max(100), category: z.string().trim().min(1).max(100), description: z.string().max(1000), price: z.coerce.number().min(0).max(99999), ingredients: z.array(z.string().max(100)).max(50), allergens: z.array(z.string().max(100)).max(50), dietary: z.array(z.string().max(100)).max(50), available: z.boolean(), image_url: z.string().refine(v => !v || v.startsWith('https://'), 'Use an https image URL or upload an image') });
