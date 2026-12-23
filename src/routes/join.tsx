@@ -8,6 +8,7 @@ import { Brand } from "@/components/platform/shell";
 import { useSession } from "@/components/platform/session";
 import { redeemWaiterPinLink } from "@/lib/waiter.functions";
 import { isValidWaiterPin } from "@/lib/waiter-device";
+import { withTimeout } from "@/lib/timeout";
 import { pageHead } from "@/lib/loyalty";
 
 export const Route = createFileRoute("/join")({
@@ -39,11 +40,15 @@ function Join() {
     setBusy(true);
     setError("");
     try {
-      const device = await redeem({
-        data: { token, pin, device_label: navigator.userAgent.slice(0, 100) },
-      });
+      const device = await withTimeout(
+        redeem({ data: { token, pin, device_label: navigator.userAgent.slice(0, 100) } }),
+        20000,
+        "Joining took too long. Check internet and tap Join again — if it says the link was used, you already joined: open Orders.",
+      );
       setWaiterDevice(device);
-      await qc.invalidateQueries({ queryKey: ["workspace"] });
+      // Do not await the refetch: a hung workspace request would leave
+      // this screen on "Joining…" even though joining already worked.
+      void qc.invalidateQueries({ queryKey: ["workspace"] });
       await navigate({ to: "/manage/$section", params: { section: "orders" } });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not join with this link");

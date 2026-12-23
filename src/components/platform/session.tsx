@@ -5,6 +5,7 @@ import { useRouter } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { getWorkspace, type Workspace } from "@/lib/platform.functions";
 import { getWaiterWorkspace } from "@/lib/waiter.functions";
+import { withTimeout, withTimeoutFallback } from "@/lib/timeout";
 import {
   clearWaiterDevice,
   loadWaiterDevice,
@@ -45,11 +46,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     let mounted = true;
     setRestaurantId(localStorage.getItem("workspace-restaurant") ?? "");
     setDemoModeState(sessionStorage.getItem("one-scan-demo") === "1");
-    setWaiterDeviceState(loadWaiterDevice());
+    const device = loadWaiterDevice();
+    setWaiterDeviceState(device);
+    // Never gate the waiter screen on the auth network call: a waiter
+    // device has no Supabase session at all, and getUser() can hang
+    // (stale session refresh / auth lock held by another tab), leaving
+    // "Loading StampFlow…" forever. Ready immediately when there is a
+    // waiter device or no stored owner session; otherwise wait only for
+    // the timed getSession() below (max 3s, never forever).
+    const hasStoredSession = Object.keys(localStorage).some(
+      (k) => k.startsWith("sb-") && k.endsWith("-auth-token"),
+    );
+    if (device || !hasStoredSession) setReady(true);
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "INITIAL_SESSION") return;
+      if (event === "INITIAL_SESSION") {
+        if (session?.user) setUser(session.user);
+        setReady(true);
+        return;
+      }
       if (!["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED"].includes(event)) return;
       setUser(session?.user ?? null);
       setReady(true);
@@ -65,17 +81,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       } else void qc.invalidateQueries();
       void router.invalidate();
     });
-    void supabase.auth
-      .getUser()
-      .then(({ data }) => {
-        if (mounted) {
-          setUser(data.user);
-          setReady(true);
-        }
+    void withTimeoutFallback(supabase.auth.getSession(), 3000, null)
+      .then((result) => {
+        if (!mounted) return;
+        if (result?.data.session?.user) setUser(result.data.session.user);
+        setReady(true);
       })
-      .catch(() => {
-        if (mounted) setReady(true);
-      });
+      .catch(() => {});
+    void withTimeoutFallback(supabase.auth.getUser(), 8000, null)
+      .then((result) => {
+        if (mounted && result?.data.user) setUser(result.data.user);
+      })
+      .catch(() => {});
     return () => {
       mounted = false;
       subscription.unsubscribe();
@@ -127,7 +144,11 @@ export function useWorkspace() {
     ],
     queryFn: async (): Promise<Workspace> => {
       if (deviceOnly)
-        return await getWaiterWorkspace({ data: { device_token: waiterDevice.token } });
+        return await withTimeout(
+          getWaiterWorkspace({ data: { device_token: waiterDevice.token } }),
+          20000,
+          "Waiter workspace took too long to load. Check internet and try again.",
+        );
       return (await getWorkspace({
         data: restaurantId ? { restaurant_id: restaurantId } : {},
       })) as Workspace;
