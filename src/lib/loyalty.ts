@@ -1,3 +1,4 @@
+import {SEO_IMAGE,SITE_URL} from './seo';
 import { z } from 'zod';
 export const DEMO_ID = '11111111-1111-4111-8111-111111111111';
 export const DEMO_METRICS = {customers:2847,qrScans:4562,orders:842,revenue:18426,returning:1087,rewardsClaimed:1244,rewardsRedeemed:412,referrals:84,avgRating:4.8,reviews:284,fiveStar:240};
@@ -31,4 +32,4 @@ export const demoAudit = [
  {id:'demo-audit-2',action:'Welcome reward redeemed',created_at:'2026-12-22T09:12:00Z'},
 ];
 export const demoTrend = [ {day:'Nov 1',new:24,returning:15}, {day:'Nov 4',new:34,returning:20}, {day:'Nov 7',new:27,returning:18}, {day:'Nov 10',new:48,returning:28}, {day:'Nov 13',new:36,returning:22}, {day:'Nov 16',new:55,returning:34}, {day:'Nov 19',new:43,returning:26}, {day:'Nov 22',new:67,returning:39}, {day:'Nov 25',new:51,returning:30}, {day:'Nov 28',new:74,returning:46}, {day:'Nov 30',new:65,returning:42} ];
-export function pageHead(title: string, description: string) { return { meta: [{title: `${title} | StampFlow`},{name:'description',content:description},{property:'og:title',content:`${title} | StampFlow`},{property:'og:description',content:description},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary_large_image'}] }; }
+export function pageHead(title: string, description: string) { const full=title.includes('StampFlow')?title:`${title} | StampFlow`; return { meta: [{title:full},{name:'description',content:description},{name:'robots',content:'index,follow'},{property:'og:site_name',content:'StampFlow'},{property:'og:title',content:full},{property:'og:description',content:description},{property:'og:type',content:'website'},{property:'og:url',content:SITE_URL},{property:'og:image',content:SEO_IMAGE},{name:'twitter:card',content:'summary_large_image'},{name:'twitter:title',content:full},{name:'twitter:description',content:description},{name:'twitter:image',content:SEO_IMAGE}], links:[{rel:'canonical',href:SITE_URL}] }; }

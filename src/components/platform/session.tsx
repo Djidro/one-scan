@@ -154,8 +154,9 @@ export function useWorkspace() {
       })) as Workspace;
     },
     enabled: !!user || deviceOnly,
-    staleTime: 10000,
-    refetchInterval: user || deviceOnly ? 8000 : false,
+    staleTime: 0,
+    refetchInterval: user || deviceOnly ? 3000 : false,
+    refetchIntervalInBackground: true,
     retry: 1,
   });
 }
