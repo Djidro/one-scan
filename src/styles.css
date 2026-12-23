@@ -296,3 +296,47 @@ html,body{overflow-x:hidden;}
 .checkout-drawer{position:fixed;left:0;right:0;bottom:0;top:auto;transform:none;width:100%;max-width:none;max-height:90dvh;margin:0;border-radius:24px 24px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom));}
 }
 @media(max-width:380px){.customer-table-badge{display:none;}.menu-cards{gap:9px;}.product-actions{align-items:flex-end;}}
+
+/* Customer menu design ref: welcome hero, gift pill, AI card, View Cart */
+.customer-eyebrow-plain{text-transform:none;letter-spacing:.02em;font-size:11px;font-weight:600;color:#c084fc;}
+.customer-header-actions{display:flex;align-items:center;gap:2px;flex-shrink:0;}
+.customer-header-actions button{color:var(--foreground);}
+.customer-hero-copy h1{line-height:1.12;}
+.customer-hero-sub{font-size:14px!important;color:#cfc9ec!important;margin:14px 0 0!important;}
+.customer-hero-meta{margin-top:12px!important;font-size:12px!important;}
+.customer-gift-pill{display:inline-flex;align-items:center;gap:9px;margin-top:22px;padding:11px 16px;border-radius:12px;border:1px solid rgba(192,132,252,.5);background:rgba(124,58,237,.16);color:#f3e8ff;font-size:13.5px;font-weight:650;cursor:pointer;text-align:left;max-width:100%;}
+.customer-gift-pill svg{color:#d8b4fe;flex-shrink:0;}
+.customer-gift-claim{color:#c084fc;font-weight:800;white-space:nowrap;}
+.customer-ai{margin-top:16px;padding:20px;border-radius:20px;border:1px solid rgba(168,85,247,.32);background:linear-gradient(160deg,rgba(76,29,149,.34),rgba(18,14,34,.92) 65%),var(--card);}
+.customer-ai h2{display:flex;align-items:center;gap:9px;font-size:17px;font-weight:850;}
+.customer-ai h2 svg{color:#c084fc;}
+.customer-ai>p{margin-top:7px;font-size:13px;color:var(--muted-foreground);}
+.customer-ai-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px;}
+.customer-ai-chips button{display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border-radius:999px;border:1px solid rgba(168,85,247,.4);background:rgba(124,58,237,.12);color:var(--foreground);font-size:12.5px;font-weight:650;cursor:pointer;}
+.customer-ai-chips button svg{color:#d8b4fe;}
+.customer-ai-input{display:flex;align-items:center;gap:10px;margin-top:16px;padding:6px 6px 6px 16px;border-radius:999px;border:1px solid rgba(192,132,252,.65);background:rgba(10,8,22,.55);color:#c084fc;}
+.customer-ai-input>svg{flex-shrink:0;}
+.customer-ai-input input{flex:1;min-width:0;border:none;background:transparent;padding:9px 0;font-size:14px;color:var(--foreground);}
+.customer-ai-input input:focus{border:none;box-shadow:none;outline:none;}
+.customer-ai-input>button{width:40px;height:40px;flex-shrink:0;display:grid;place-items:center;border:none;border-radius:999px;background:linear-gradient(135deg,#9333ea,#c084fc);color:#fff;cursor:pointer;}
+.customer-ai-signin{margin-top:14px;padding:14px;border-radius:14px;border:1px solid rgba(168,85,247,.4);background:rgba(124,58,237,.12);}
+.customer-ai-signin p{font-size:13px;font-weight:700;margin-bottom:10px;}
+.customer-cart-label{display:flex;flex-direction:column;align-items:flex-start;gap:1px;line-height:1.25;}
+.customer-cart-label strong{font-size:16px;}
+.customer-cart-label small{font-size:11px;font-weight:600;opacity:.85;}
+.customer-cart-total{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:1px;line-height:1.25;}
+.customer-cart-total strong{margin-left:0;font-size:16px;}
+.customer-cart-total small{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:650;opacity:.9;}
+.customer-cart-button{min-height:64px;border-radius:18px;}
+.product-dialog-media{border-radius:16px;overflow:hidden;margin-bottom:16px;}
+.product-dialog-media img,.product-dialog-media .dish-placeholder{display:block;width:100%;aspect-ratio:4/3;min-height:0;object-fit:cover;}
+.product-dialog-media .dish-placeholder{flex-direction:column;gap:3px;background:radial-gradient(80% 80% at 50% 18%,rgba(168,85,247,.55),rgba(76,29,149,.6) 62%,#1b1035);color:#e9d5ff;}
+.product-dialog-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;}
+.product-dialog-actions>strong{font-size:19px;font-weight:850;color:#c084fc;}
+@media(max-width:760px){
+.customer-hero-copy{padding:26px 22px;}
+.customer-hero-copy h1{font-size:31px;}
+.customer-ai{padding:17px 16px;border-radius:18px;}
+.customer-gift-pill{font-size:12.5px;padding:10px 13px;}
+.menu-product-media img,.menu-product-media .dish-placeholder{aspect-ratio:4/3;}
+}
