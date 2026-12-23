@@ -97,7 +97,7 @@ export function OrderTracking({ restaurantId }: { restaurantId: string }) {
         ) : state === "completed" ? (
           <p>Completed. Enjoy your meal!</p>
         ) : state === "cancelled" ? (
-          <p>This order was cancelled. Please ask the waiter.</p>
+          <><p>This order was cancelled.</p>{data?.cancel_reason&&<p className="order-cancel-reason">Reason: {data.cancel_reason}</p>}<p>Please ask the waiter.</p></>
         ) : (
           <p>Status: {data?.status}</p>
         )}

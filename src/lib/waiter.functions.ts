@@ -254,7 +254,7 @@ export const waiterAcceptOrder = createServerFn({ method: "POST" })
 export const waiterUpdateOrder = createServerFn({ method: "POST" })
   .validator((v: unknown) =>
     deviceSchema
-      .extend({ id: z.string().uuid(), status: z.enum(["Ready", "Completed", "Cancelled"]) })
+      .extend({ id: z.string().uuid(), status: z.enum(["Ready", "Completed", "Cancelled"]), cancel_reason: z.string().trim().max(300).optional() })
       .parse(v),
   )
   .handler(async ({ data }) => {
@@ -262,6 +262,7 @@ export const waiterUpdateOrder = createServerFn({ method: "POST" })
       session_hash: await sha256Hex(data.device_token),
       oid: data.id,
       new_status: data.status,
+      cancel_reason: data.cancel_reason ?? "",
     });
     return true;
   });

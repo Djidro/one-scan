@@ -395,3 +395,26 @@ html,body{overflow-x:clip;max-width:100%;}
 .customer-ai-input input::placeholder{color:#b8b0d9;}
 :root[data-theme="light"] .customer-table-badge{color:#6d28d9;}
 :root[data-theme="light"] .customer-eyebrow-plain{color:#7c3aed;}
+
+/* Responsive compact cards 2026-12-23: phone 2, tablet 4, desktop 5 */
+.menu-cards{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.menu-product-media img,.menu-product-media .dish-placeholder{aspect-ratio:4/3}
+.item-grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.item-image{aspect-ratio:4/3}
+.pos-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.pos-card-image,.pos-placeholder{aspect-ratio:4/3}
+@media(min-width:641px) and (max-width:1180px){
+ .menu-cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+ .item-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .pos-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .customer-page{max-width:980px}.customer-hero-copy{padding:26px}.customer-hero-copy h1{font-size:32px}
+ .menu-product-info{padding:10px 11px 12px}.menu-product-info h3{font-size:13.5px}
+}
+@media(max-width:640px){
+ .menu-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .item-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .pos-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .menu-product-info p{display:none}.item-body{padding:10px}.item-body h3{font-size:13px}
+}
+.order-cancel{margin-top:7px;width:100%;background:transparent;border:1px solid color-mix(in oklch,var(--destructive) 55%,transparent);color:var(--destructive);border-radius:8px;padding:8px;font-weight:700;cursor:pointer}
+.order-cancel-reason{color:var(--destructive)!important}

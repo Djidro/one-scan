@@ -1151,6 +1151,7 @@ export type Database = {
           restaurant_name: string
           currency: string
           created_at: string
+          cancel_reason: string | null
         }[]
       }
       open_shift: { Args: { rid: string; opening?: number }; Returns: string }

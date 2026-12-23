@@ -14,6 +14,7 @@ import appCss from "../styles.css?url";
 import { reportError } from "../lib/error-reporting";
 import { SessionProvider } from "@/components/platform/session";
 import { Toaster } from "@/components/ui/sonner";
+import { PwaWakeLock } from "@/components/platform/pwa-wake-lock";
 
 function NotFoundComponent() {
   return (
@@ -88,14 +89,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:title", content: "StampFlow — Restaurant loyalty" },
       { property: "og:description", content: "Turn every visit into a lasting connection with StampFlow." },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:card", content: "summary_large_image" },{name:"theme-color",content:"#0b0618"},{name:"mobile-web-app-capable",content:"yes"},{name:"apple-mobile-web-app-capable",content:"yes"},{name:"apple-mobile-web-app-status-bar-style",content:"black-translucent"},{name:"apple-mobile-web-app-title",content:"StampFlow"},
     ],
     links: [
       {
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },{rel:"manifest",href:"/manifest.webmanifest"},{rel:"apple-touch-icon",href:"/icons/icon.svg"},
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;650;700;800&display=swap" },
     ],
   }),
@@ -125,7 +126,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <SessionProvider><Outlet /><Toaster position="top-center" /></SessionProvider>
+      <PwaWakeLock/><SessionProvider><Outlet /><Toaster position="top-center" /></SessionProvider>
     </QueryClientProvider>
   );
 }
