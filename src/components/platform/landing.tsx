@@ -106,7 +106,7 @@ export function Landing({ onDemo }: { onDemo: () => void }) {
           ))}
         </div>
 
-        <section className="help-section" aria-label="Support">
+        <section className="help-section" aria-label="Support" id="help">
           <h2>Need help?</h2>
           <p>We're here to help you get started with StampFlow.</p>
           <div className="help-actions">
