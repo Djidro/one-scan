@@ -27,7 +27,7 @@ import {
   createInviteLink,
   revokeInviteLink,
 } from "@/lib/operations.functions";
-import { inviteLinkStatus } from "@/lib/receipts";
+import { INVITE_LINK_MINUTES, inviteLinkStatus } from "@/lib/receipts";
 import { useSession, useWorkspace } from "./session";
 
 function useStaffData() {
@@ -644,30 +644,32 @@ export function StaffSection() {
       <section className="panel p-5">
         <h2 className="text-base font-semibold">Waiter invite link</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Create a link and share it (WhatsApp, etc.). The waiter signs in or creates an account,
-          then joins <strong>this cafe only</strong> as a waiter. The link is shown once — copy it
-          now. Anyone with the link can join until it expires, is used up, or you revoke it.
+          Create a link and share it (WhatsApp, etc.). You already have the cafe account — the
+          waiter does <strong>not</strong> create a cafe. They sign in with their own email, then
+          join <strong>this cafe only</strong> as a waiter. The link works for{" "}
+          <strong>one waiter only</strong> and{" "}
+          <strong>expires in {INVITE_LINK_MINUTES} minutes</strong>. After the waiter joins, or
+          after {INVITE_LINK_MINUTES} minutes, the same link shows nothing and cannot be used again
+          — another person with the same link gets no access. The waiter who joined keeps access
+          until you remove them below. The link is shown once — copy it now.
         </p>
         <form
           className="mt-4 flex flex-wrap items-end gap-3"
           onSubmit={(e) => {
             e.preventDefault();
-            const fd = new FormData(e.currentTarget);
             setBusy(true);
             void (async () => {
               try {
                 const created = await createLink({
-                  data: {
-                    restaurant_id: data.restaurant.id,
-                    valid_days: Number(fd.get("valid_days") ?? 7),
-                    max_uses: Number(fd.get("max_uses") ?? 1),
-                  },
+                  data: { restaurant_id: data.restaurant.id },
                 });
                 setLastLink({
                   restaurantId: data.restaurant.id,
                   link: `${window.location.origin}/join?token=${created.token}`,
                 });
-                toast.success("Invite link created — copy it now, it is shown once");
+                toast.success(
+                  `Invite link created — copy it now, it expires in ${INVITE_LINK_MINUTES} minutes`,
+                );
                 await refresh();
               } catch (err) {
                 toast.error(err instanceof Error ? err.message : "Could not create link");
@@ -677,32 +679,9 @@ export function StaffSection() {
             })();
           }}
         >
-          <label className="text-xs">
-            Expires in
-            <select
-              name="valid_days"
-              defaultValue="7"
-              className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm"
-            >
-              <option value="1">1 day</option>
-              <option value="3">3 days</option>
-              <option value="7">7 days</option>
-              <option value="30">30 days</option>
-            </select>
-          </label>
-          <label className="text-xs">
-            Max waiters
-            <select
-              name="max_uses"
-              defaultValue="1"
-              className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm"
-            >
-              <option value="1">1 waiter</option>
-              <option value="3">3 waiters</option>
-              <option value="5">5 waiters</option>
-              <option value="10">10 waiters</option>
-            </select>
-          </label>
+          <p className="text-sm text-muted-foreground">
+            Expires in {INVITE_LINK_MINUTES} minutes · 1 waiter only
+          </p>
           <Button disabled={busy}>
             <Link2 /> Create invite link
           </Button>
@@ -732,7 +711,7 @@ export function StaffSection() {
                 size="sm"
                 variant="outline"
                 onClick={() => {
-                  const text = `Join ${data.restaurant.name} on StampFlow as a waiter: ${lastLink.link}`;
+                  const text = `Join ${data.restaurant.name} on StampFlow as a waiter. Link expires in ${INVITE_LINK_MINUTES} minutes and works once: ${lastLink.link}`;
                   if (navigator.share) {
                     void navigator
                       .share({ title: "StampFlow waiter invite", text })

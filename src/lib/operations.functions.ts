@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { productSchema, restaurantSchema, orderStatuses } from './management';
+import { INVITE_LINK_MAX_USES, INVITE_LINK_MINUTES } from './receipts';
 const idSchema=z.object({id:z.string().uuid()});
 export const saveProduct=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).validator((v:unknown)=>productSchema.parse(v)).handler(async({context,data})=>{const {id,...row}=data;const db=context.supabase;const {data:rest}=await db.from('restaurants').select('owner_id').eq('id',row.restaurant_id).maybeSingle();const isOwner=rest?.owner_id===context.userId;if(id){const {data:existingRow,error:exRowErr}=await db.from('menu_products').select('restaurant_id').eq('id',id).maybeSingle();if(exRowErr)throw new Error(exRowErr.message);if(!existingRow||existingRow.restaurant_id!==row.restaurant_id)throw new Error('Menu item belongs to another cafe.');}if(!isOwner){if(!id)throw new Error('Waiters can only change availability. Ask the owner to edit the menu.');const {data:existing,error:exErr}=await db.from('menu_products').select('*').eq('id',id).single();if(exErr)throw new Error(exErr.message);const locked=['restaurant_id','name','category','description','price','image_url','ingredients','allergens','dietary'] as const;for(const k of locked){if(JSON.stringify(existing[k]||null)!==JSON.stringify(row[k]||null))throw new Error('Waiters can only change availability. Ask the owner to edit the menu.');}}const query=id?db.from('menu_products').update(row).eq('id',id):db.from('menu_products').insert(row);const {data:saved,error}=await query.select().single();if(error)throw new Error(error.message);return saved;});
 export const deleteProduct=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).validator((v:unknown)=>idSchema.parse(v)).handler(async({context,data})=>{const db=context.supabase;const {data:product,error:exErr}=await db.from('menu_products').select('restaurant_id').eq('id',data.id).single();if(exErr)throw new Error(exErr.message);const {data:rest}=await db.from('restaurants').select('owner_id').eq('id',product.restaurant_id).maybeSingle();if(rest?.owner_id!==context.userId)throw new Error('Only the owner can delete menu items.');const {error}=await db.from('menu_products').delete().eq('id',data.id);if(error)throw new Error(error.message);return true;});
@@ -69,13 +70,7 @@ export const refundOrder = createServerFn({ method: "POST" })
 export const createInviteLink = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((v: unknown) =>
-    z
-      .object({
-        restaurant_id: z.string().uuid(),
-        valid_days: z.coerce.number().int().min(1).max(30).default(7),
-        max_uses: z.coerce.number().int().min(1).max(50).default(1),
-      })
-      .parse(v),
+    z.object({ restaurant_id: z.string().uuid() }).parse(v),
   )
   .handler(async ({ context, data }) => {
     const bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -86,11 +81,12 @@ export const createInviteLink = createServerFn({ method: "POST" })
     const { data: linkId, error } = await context.supabase.rpc("create_staff_invite_link", {
       rid: data.restaurant_id,
       invite_token_hash: await sha256Hex(token),
-      valid_days: data.valid_days,
-      invite_max_uses: data.max_uses,
+      // Fixed by Djidro: 20 minutes, one waiter, then the link is dead.
+      valid_minutes: INVITE_LINK_MINUTES,
+      invite_max_uses: INVITE_LINK_MAX_USES,
     });
     if (error) throw new Error(error.message);
-    return { id: linkId, token };
+    return { id: linkId, token, expires_in_minutes: INVITE_LINK_MINUTES };
   });
 
 export const revokeInviteLink = createServerFn({ method: "POST" })

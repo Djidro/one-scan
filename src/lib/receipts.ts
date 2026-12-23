@@ -217,6 +217,11 @@ export function receiptText(input: {
   return lines.join("\n");
 }
 
+/** Waiter invite links: one waiter only, dead 20 minutes after creation
+ * or as soon as that waiter joins, whichever comes first. */
+export const INVITE_LINK_MINUTES = 20;
+export const INVITE_LINK_MAX_USES = 1;
+
 export type InviteLinkLike = {
   id: string;
   expires_at: string;

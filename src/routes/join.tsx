@@ -65,8 +65,15 @@ function Join() {
         ) : !user ? (
           <>
             <p>
-              Sign in or create an account first. After that you will come back here and join this
-              cafe only.
+              The cafe owner already made the cafe — you do not create a cafe. Sign in with your own
+              email (create your personal account if you do not have one), then you will come back
+              here and join this cafe only as a waiter.
+            </p>
+            <p>
+              This link works <strong>once only</strong> and <strong>expires 20 minutes</strong>{" "}
+              after the owner created it. After you join, or after it expires, this link shows
+              nothing and cannot be used again. Another person with the same link gets no access.
+              Once you join, you keep waiter access until the cafe owner removes you.
             </p>
             <Button asChild className="mt-5 w-full">
               <Link to="/auth" search={{ mode: "signup", next }}>
@@ -82,8 +89,11 @@ function Join() {
         ) : (
           <>
             <p>
-              You are signed in as {user.email}. Tap below to join this cafe as a waiter. You will
-              only see this cafe in your workspace.
+              You are signed in as {user.email}. Tap below to join this cafe as a waiter — you do
+              not create a cafe. You will only see this cafe in your workspace. This link works once
+              only and expires 20 minutes after the owner created it; after you join it cannot be
+              used again and another person with the same link gets no access. You keep waiter
+              access until the cafe owner removes you.
             </p>
             {error && (
               <p className="error-text mt-3" role="alert">

@@ -1173,7 +1173,7 @@ export type Database = {
         Args: {
           rid: string
           invite_token_hash: string
-          valid_days?: number
+          valid_minutes?: number
           invite_max_uses?: number
         }
         Returns: string
