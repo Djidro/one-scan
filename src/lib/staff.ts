@@ -13,6 +13,11 @@ export const WAITER_SECTIONS: Section[] = [
   "settings",
 ];
 
+/** Waiter sidebar order (Settings is rendered separately after these). */
+export const WAITER_NAV_SECTIONS: Section[] = WAITER_SECTIONS.filter(
+  (section) => section !== "settings",
+);
+
 export function canAccessSection(role: WorkspaceRole, section: Section): boolean {
   return role === "owner" || WAITER_SECTIONS.includes(section);
 }

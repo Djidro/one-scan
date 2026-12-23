@@ -7,6 +7,8 @@ import {
   posTotal,
   shiftSummary,
   visibleSections,
+  WAITER_NAV_SECTIONS,
+  WAITER_SECTIONS,
   canEditMenu,
   countdownSeconds,
   formatCountdown,
@@ -18,8 +20,16 @@ import { sections, type Section } from "@/lib/management";
 import { waiterLabel } from "@/lib/waiter-prefs";
 
 describe("waiter role access", () => {
-  it("waiter can open sales, orders, menu, shifts, settings only", () => {
-    for (const s of ["sales", "orders", "menu", "shifts", "settings"] as Section[])
+  it("waiter can open sales, orders, menu, shifts, receipts, reports, settings only", () => {
+    for (const s of [
+      "sales",
+      "orders",
+      "menu",
+      "shifts",
+      "receipts",
+      "reports",
+      "settings",
+    ] as Section[])
       expect(canAccessSection("waiter", s)).toBe(true);
     for (const s of [
       "customers",
@@ -34,11 +44,23 @@ describe("waiter role access", () => {
     ] as Section[])
       expect(canAccessSection("waiter", s)).toBe(false);
   });
+  it("waiter nav is exactly Sales, Orders, Menu, Shifts, Receipts, Reports, Settings", () => {
+    expect(WAITER_SECTIONS).toEqual([
+      "sales",
+      "orders",
+      "menu",
+      "shifts",
+      "receipts",
+      "reports",
+      "settings",
+    ]);
+    expect(WAITER_NAV_SECTIONS).toEqual(WAITER_SECTIONS.slice(0, -1));
+  });
   it("owner can open every section", () => {
     const all = Object.keys(sections) as Section[];
     expect(visibleSections("owner", all)).toEqual(all);
     expect(visibleSections("waiter", all).sort()).toEqual(
-      ["menu", "orders", "sales", "settings", "shifts"].sort(),
+      ["menu", "orders", "receipts", "reports", "sales", "settings", "shifts"].sort(),
     );
   });
 });
@@ -57,8 +79,20 @@ describe("shift summary", () => {
       totalSales: 14.75,
       cashSales: 10.5,
       cardSales: 4.25,
+      totalRefunds: 0,
+      cashRefunds: 0,
+      cardRefunds: 0,
       expectedCash: 30.5,
     });
+    // Cash refund paid from this drawer reduces expected cash; card does not.
+    const withRefunds = shiftSummary(orders, "s1", 20, [
+      { shift_id: "s1", amount: 3, payment_method: "cash" },
+      { shift_id: "s1", amount: 1.25, payment_method: "card" },
+      { shift_id: "s2", amount: 9, payment_method: "cash" },
+    ]);
+    expect(withRefunds.totalRefunds).toBe(4.25);
+    expect(withRefunds.cashRefunds).toBe(3);
+    expect(withRefunds.expectedCash).toBe(27.5);
   });
 });
 
