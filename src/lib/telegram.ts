@@ -26,4 +26,16 @@ export async function sendTelegram(
     return false;
   }
 }
-export const notifyTelegram = (text: string) => sendTelegram(text).catch(() => false);
+// Server-side dedupe: same key within 10 minutes sends only once
+// (concurrent duplicates reserved before sending; failed send releases).
+const sentKeys = new Map<string, number>();
+export async function notifyTelegram(text: string, dedupeKey?: string): Promise<boolean> {
+  if (!dedupeKey) return sendTelegram(text).catch(() => false);
+  const now = Date.now();
+  for (const [k, t] of sentKeys) if (now - t > 10 * 60 * 1000) sentKeys.delete(k);
+  if (sentKeys.has(dedupeKey)) return false;
+  sentKeys.set(dedupeKey, now);
+  const ok = await sendTelegram(text).catch(() => false);
+  if (!ok) sentKeys.delete(dedupeKey);
+  return ok;
+}

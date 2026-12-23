@@ -5,7 +5,6 @@ import { useRouter } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { getWorkspace, type Workspace } from "@/lib/platform.functions";
 import { getWaiterWorkspace } from "@/lib/waiter.functions";
-import { notifyNewSignup } from "@/lib/telegram.functions";
 import { withTimeout, withTimeoutFallback } from "@/lib/timeout";
 import {
   clearWaiterDevice,
@@ -71,14 +70,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setUser(session?.user ?? null);
       setReady(true);
       if (session?.user) {
-        // Telegram new-signup alert once per device; server ignores old accounts.
-        const u = session.user;
-        const key = "stampflow-signup-notified-" + u.id;
-        if (event === "SIGNED_IN" && !localStorage.getItem(key) &&
-            Date.now() - Date.parse(u.created_at) < 48 * 3600 * 1000) {
-          localStorage.setItem(key, "1");
-          void notifyNewSignup().catch(() => {});
-        }
         setDemoModeState(false);
         sessionStorage.removeItem("one-scan-demo");
       }

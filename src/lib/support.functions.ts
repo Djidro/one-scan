@@ -54,6 +54,7 @@ export const submitSupportMessage = createServerFn({ method: "POST" })
     }
     await notifyTelegram(
       `💬 StampFlow support message\nName: ${data.name}\nEmail: ${data.email}\nCafe: ${data.cafe || "-"}\n\n${data.message}`,
+      `support:${data.email}:${data.message.slice(0, 200)}`,
     );
     return true;
   });
