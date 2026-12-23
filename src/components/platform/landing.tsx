@@ -13,8 +13,8 @@ import {
   UsersRound,
 } from "lucide-react";
 import { toast } from "sonner";
-import { sendSupportEmail } from "@/lib/support.functions";
-import { WHATSAPP_SUPPORT_URL } from "@/lib/support";
+import { submitSupportMessage } from "@/lib/support.functions";
+import { SUPPORT_SUCCESS_MESSAGE, WHATSAPP_SUPPORT_URL } from "@/lib/support";
 
 const features = [
   { icon: QrCode, title: "QR Ordering", text: "Digital menus and orders" },
@@ -31,7 +31,7 @@ const faqs = [
 ];
 
 function EmailSupportForm() {
-  const send = useServerFn(sendSupportEmail);
+  const send = useServerFn(submitSupportMessage);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -49,14 +49,14 @@ function EmailSupportForm() {
         },
       });
       setDone(true);
-      toast.success("Message sent. We will reply to your email.");
+      toast.success(SUPPORT_SUCCESS_MESSAGE);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Message could not be sent");
     } finally {
       setBusy(false);
     }
   }
-  if (done) return <p className="help-done">Thank you! Your message was sent. We will reply to your email.</p>;
+  if (done) return <p className="help-done">{SUPPORT_SUCCESS_MESSAGE}</p>;
   return (
     <form className="help-form" onSubmit={submit}>
       <input name="name" required minLength={2} maxLength={100} placeholder="Your name" aria-label="Your name" />
