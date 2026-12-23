@@ -455,3 +455,7 @@ html,body{overflow-x:clip;max-width:100%;}
 .help-faqs p{color:#b8b2d6;line-height:1.55;}
 .landing-footer{color:#6f6890;margin-top:40px;font-size:13px;}
 @media(max-width:560px){.landing-features{grid-template-columns:1fr 1fr;gap:12px;}.landing-feature{padding:18px;}.landing-feature h3{font-size:17px;}.help-actions{grid-template-columns:1fr;}}
+.sound-banner{position:sticky;top:64px;z-index:50;margin:12px;padding:14px;border-radius:14px;background:#7c3aed;color:white;font-weight:700;width:calc(100% - 24px)}
+.order-tabs{display:flex;gap:8px;overflow-x:auto;padding:4px}.order-tabs button{white-space:nowrap;padding:10px 16px;border-radius:12px;background:#17171c;color:#aaa;border:1px solid #26262e}.order-tabs button.active{background:#8b5cf6;color:white}
+.orders-table tr{background:#111116;border:1px solid #26262e}.orders-table td{vertical-align:top}
+@media(max-width:700px){.orders-table thead{display:none}.orders-table,.orders-table tbody,.orders-table tr,.orders-table td{display:block;width:100%}.orders-table tr{margin:12px;border-radius:18px;padding:8px}.orders-table td{border:0!important}.order-flow button,.order-accept button{background:#8b5cf6;color:white;border-radius:12px;padding:12px 20px}}

@@ -35,7 +35,7 @@ export const submitSupportMessage = createServerFn({ method: "POST" })
   .validator((v: unknown) => supportSchema.parse(v))
   .handler(async ({ data }) => {
     const db = anonDb();
-    if (!db) throw new Error("Message could not be sent. Please use WhatsApp Support.");
+    if (!db) throw new Error("Message could not be sent. Please try again.");
     const { error } = await db.rpc("submit_support_message" as never, {
       p_name: data.name,
       p_email: data.email,
@@ -47,8 +47,8 @@ export const submitSupportMessage = createServerFn({ method: "POST" })
       console.error("[support-message] save_failed", { code: error.code ?? "unknown" });
       throw new Error(
         /too many/i.test(error.message)
-          ? "Too many messages. Please wait a little, or use WhatsApp Support."
-          : "Message could not be sent. Please use WhatsApp Support.",
+          ? "Too many messages. Please wait a little, or try again."
+          : "Message could not be sent. Please try again.",
       );
     }
     return true;

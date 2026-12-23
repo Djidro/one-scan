@@ -7,8 +7,5 @@ export const supportSchema = z.object({
   website: z.string().max(0).optional().default(""), // honeypot
 });
 export type SupportInput = z.infer<typeof supportSchema>;
-export const WHATSAPP_SUPPORT_URL =
-  "https://wa.me/96878440900?text=" +
-  encodeURIComponent("Hello StampFlow, I need help getting started.");
 export const SUPPORT_SUCCESS_MESSAGE =
   "Message received. Thank you! We will reply to your email.";
