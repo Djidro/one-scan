@@ -39,3 +39,36 @@ export async function notifyTelegram(text: string, dedupeKey?: string): Promise<
   if (!ok) sentKeys.delete(dedupeKey);
   return ok;
 }
+
+// Persistent dedupe via admin_notifications (migration 20261223230000):
+// each signup/cafe row is claimed exactly once across instances/restarts.
+// If the user's other event alerted within 30 minutes, this one is
+// suppressed, so signup -> create cafe sends ONE message total, while a
+// cafe created later still alerts, and a signup alone alerts once.
+export type TelegramClaimDb = {
+  rpc: (
+    fn: string,
+    args: Record<string, unknown>,
+  ) => Promise<{ data: unknown; error: { code?: string; message: string } | null }>;
+};
+export async function claimAndNotifyTelegram(
+  db: TelegramClaimDb,
+  dedupeKey: string,
+  text: string,
+): Promise<"sent" | "already" | "suppressed" | "failed"> {
+  const claim = await db.rpc("claim_telegram_alert", { p_dedupe_key: dedupeKey });
+  if (claim.error) {
+    // Migration not applied yet: in-memory dedupe so the alert is not
+    // lost; persistent dedupe starts once the migration is applied.
+    console.error("[telegram] claim_failed", { code: claim.error.code ?? "unknown" });
+    return (await notifyTelegram(text, dedupeKey)) ? "sent" : "failed";
+  }
+  if (claim.data === "already" || claim.data === "missing") return "already";
+  if (claim.data === "suppressed") return "suppressed";
+  const ok = await notifyTelegram(text, dedupeKey);
+  if (!ok) {
+    await db.rpc("release_telegram_alert", { p_dedupe_key: dedupeKey }).catch(() => null);
+    return "failed";
+  }
+  return "sent";
+}

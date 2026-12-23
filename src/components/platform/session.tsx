@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { getWorkspace, type Workspace } from "@/lib/platform.functions";
+import { notifyNewSignup } from "@/lib/telegram.functions";
 import { getWaiterWorkspace } from "@/lib/waiter.functions";
 import { withTimeout, withTimeoutFallback } from "@/lib/timeout";
 import {
@@ -98,6 +99,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       subscription.unsubscribe();
     };
   }, [router, qc]);
+  // One Telegram alert per new signup (server/DB claim makes repeats
+  // and old accounts silent). Runs on signup and on sign-in, so a
+  // signup that closed the tab still alerts once when they return.
+  useEffect(() => {
+    if (!user) return;
+    const key = `stampflow-signup-alert:${user.id}`;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+    void notifyNewSignup().catch(() => sessionStorage.removeItem(key));
+  }, [user]);
   function selectRestaurant(id: string) {
     setRestaurantId(id);
     localStorage.setItem("workspace-restaurant", id);

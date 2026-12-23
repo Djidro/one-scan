@@ -7,6 +7,7 @@ import { useSession } from "@/components/platform/session";
 import { supabase } from "@/integrations/supabase/client";
 import { pageHead } from "@/lib/loyalty";
 import { parseAuthForm } from "@/lib/auth-form";
+import { validateSignupEmail } from "@/lib/signup.functions";
 
 export const Route = createFileRoute("/auth")({
   head: () =>
@@ -95,6 +96,10 @@ function Auth() {
         if (r.error) throw r.error;
         setMessage("Reset link sent to " + email + ". Check your inbox and spam folder.");
       } else if (mode === "signup") {
+        // Real email only: server checks the domain accepts mail (MX)
+        // before the account is created, since confirmation is off.
+        const emailCheck = await validateSignupEmail({ data: { email } });
+        if (!emailCheck.ok) throw new Error(emailCheck.message);
         // No email confirmation: account is usable immediately.
         const r = await supabase.auth.signUp({
           email,

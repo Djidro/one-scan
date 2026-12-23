@@ -21,7 +21,7 @@ describe("telegram alerts", () => {
     expect(await sendTelegram("hi", { token: "t", chatId: "1", fetchFn: f as never })).toBe(false);
   });
   it("hooks wired, secrets server-only", () => {
-    for (const file of ["src/lib/support.functions.ts", "src/lib/platform.functions.ts"])
+    for (const file of ["src/lib/support.functions.ts", "src/lib/telegram.functions.ts"])
       expect(readFileSync(file, "utf8")).toContain("notifyTelegram");
     const client = readFileSync("src/components/platform/landing.tsx", "utf8") +
       readFileSync("src/components/platform/session.tsx", "utf8");
@@ -36,19 +36,31 @@ describe("telegram alerts", () => {
   });
 });
 
-describe("one alert for signup+cafe", () => {
-  it("no separate signup alert anywhere", () => {
-    const all = ["src/components/platform/session.tsx", "src/lib/platform.functions.ts"]
-      .map((f) => readFileSync(f, "utf8")).join("");
-    expect(all).not.toContain("notifyNewSignup");
-    expect(all).not.toContain("new signup\\n");
-    expect(all).toContain("new signup + cafe");
-    expect(all).toContain("cafe:${r.id}");
+describe("one alert for signup, cafe soon after suppressed", () => {
+  it("signup alert wired once-per-user, cafe uses persistent claim", () => {
+    const session = readFileSync("src/components/platform/session.tsx", "utf8");
+    const platform = readFileSync("src/lib/platform.functions.ts", "utf8");
+    const fns = readFileSync("src/lib/telegram.functions.ts", "utf8");
+    expect(session).toContain("notifyNewSignup");
+    expect(fns).toContain("signup:${context.userId}");
+    expect(platform).toContain("claimAndNotifyTelegram");
+    expect(platform).toContain("cafe:${r.id}");
+    const migration = readFileSync(
+      "supabase/migrations/20261223230000_telegram_persistent_dedupe.sql", "utf8");
+    expect(migration).toContain("claim_telegram_alert");
+    expect(migration).toContain("interval '30 minutes'");
+    expect(migration).toContain("telegram_sent_at = created_at");
   });
-  it("dedupe: same key sends once", async () => {
+  it("claim outcomes: already/suppressed send nothing, claimed sends once", async () => {
+    const { claimAndNotifyTelegram } = await import("@/lib/telegram");
     process.env["TELEGRAM_BOT_TOKEN"] = ""; process.env["TELEGRAM_CHAT_ID"] = "";
-    // no env: first fails (releases), second also attempts -> both false, no throw
-    expect(await notifyTelegram("x", "cafe:test-1")).toBe(false);
-    expect(await notifyTelegram("x", "cafe:test-1")).toBe(false);
+    const db = (data: string) => ({ rpc: async () => ({ data, error: null }) });
+    expect(await claimAndNotifyTelegram(db("already") as never, "signup:1", "x")).toBe("already");
+    expect(await claimAndNotifyTelegram(db("suppressed") as never, "cafe:1", "x")).toBe("suppressed");
+    // claimed but no Telegram env -> send fails -> claim released for retry
+    const calls: string[] = [];
+    const db2 = { rpc: async (fn: string) => { calls.push(fn); return { data: "claimed", error: null }; } };
+    expect(await claimAndNotifyTelegram(db2 as never, "signup:2", "x")).toBe("failed");
+    expect(calls).toEqual(["claim_telegram_alert", "release_telegram_alert"]);
   });
 });

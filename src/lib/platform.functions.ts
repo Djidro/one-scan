@@ -5,7 +5,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import type { Database } from '@/integrations/supabase/types';
 import { orderSchema, registrationSchema } from './loyalty';
 import { cleanEnvValue, isSupabaseSecretKey } from '@/integrations/supabase/env';
-import { notifyTelegram } from './telegram';
+import { claimAndNotifyTelegram } from './telegram';
 function anonDb(){
  const url=cleanEnvValue(import.meta.env['VITE_SUPABASE_URL']||process.env['SUPABASE_URL']); const key=cleanEnvValue(import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY']||process.env['SUPABASE_PUBLISHABLE_KEY']); if(!url||!key||isSupabaseSecretKey(key)){console.error('[Supabase] Missing VITE_SUPABASE_URL/VITE_SUPABASE_PUBLISHABLE_KEY (or SUPABASE_* runtime vars), or the publishable variable holds a secret key'); return null;}
  return {url,key};
@@ -80,7 +80,7 @@ export const getOrderStatus = createServerFn({method:'POST'}).validator((v:unkno
  return rows?.[0]??null;
 });
 export const createRestaurant = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).validator((v:unknown)=>z.object({name:z.string().trim().min(2).max(100),currency:z.enum(['OMR','AED','SAR','QAR','KWD','BHD','USD','EUR','GBP'])}).parse(v)).handler(async({context,data})=>{
- const slug=data.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+crypto.randomUUID().slice(0,6);const {data:r,error}=await context.supabase.from('restaurants').insert({...data,slug,owner_id:context.userId}).select().single();if(error)throw new Error(error.message);await notifyTelegram(`🏪 StampFlow new signup + cafe\nCafe: ${r.name}\nOwner: ${(context.claims as {email?:string}).email??'unknown'}\nCurrency: ${r.currency}\nTime: ${new Date().toISOString()}`, `cafe:${r.id}`);return r;
+ const slug=data.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+crypto.randomUUID().slice(0,6);const {data:r,error}=await context.supabase.from('restaurants').insert({...data,slug,owner_id:context.userId}).select().single();if(error)throw new Error(error.message);await claimAndNotifyTelegram(context.supabase as never, `cafe:${r.id}`, `🏪 StampFlow new cafe\nCafe: ${r.name}\nOwner: ${(context.claims as {email?:string}).email??'unknown'}\nCurrency: ${r.currency}\nTime: ${new Date().toISOString()}`);return r;
 });
 
 export const submitGuestOrder = createServerFn({method:'POST'}).validator((v:unknown)=>z.object({slug:z.string().min(1).max(100),qr_id:z.string().uuid().optional(),table_label:z.string().trim().min(1).max(40),customer_name:z.string().trim().min(2).max(100),cart:z.array(z.object({id:z.string().uuid(),quantity:z.number().int().min(1).max(20)})).min(1).max(50),request_key:z.string().uuid().optional()}).parse(v)).handler(async({data})=>{
