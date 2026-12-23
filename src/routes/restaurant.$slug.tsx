@@ -6,12 +6,16 @@ import { getPublicRestaurant } from '@/lib/platform.functions';
 import { pageHead } from '@/lib/loyalty';
 const restaurantQuery=(slug:string)=>queryOptions({queryKey:['public-restaurant',slug],queryFn:()=>getPublicRestaurant({data:{slug}}),staleTime:10000});
 export const Route = createFileRoute('/restaurant/$slug')({
-  validateSearch:z.object({qr:z.string().uuid().optional().catch(undefined),table:z.string().trim().min(1).max(40).optional().catch(undefined),ref:z.string().max(20).optional().catch(undefined)}),
+  validateSearch:z.object({qr:z.string().uuid().optional().catch(undefined),table:z.union([z.string(),z.number()]).transform(v=>String(v).trim()).pipe(z.string().min(1).max(40)).optional().catch(undefined),ref:z.string().max(20).optional().catch(undefined)}),
   loader:({context,params})=>context.queryClient.ensureQueryData(restaurantQuery(params.slug)),
   head: ({ loaderData,params }) => pageHead(loaderData?.restaurant?.name??params.slug, `Explore the current menu, welcome rewards and ordering at ${loaderData?.restaurant?.name??params.slug} with StampFlow.`),
   component: Restaurant,
   errorComponent: RestaurantError,
+  pendingComponent: RestaurantPending,
+  pendingMs: 0,
+  pendingMinMs: 300,
 });
+function RestaurantPending(){return <div className="customer-loading" role="status" aria-label="Loading menu"><div className="customer-loading-card"><span className="customer-spinner" aria-hidden="true"/><strong>StampFlow</strong><p>Loading menu…</p><div className="customer-skeleton"/><div className="customer-skeleton short"/></div></div>;}
 function RestaurantError({error,reset}:ErrorComponentProps){
  const notFound=error instanceof Error&&error.message==='Restaurant not found';
  return <div className="flex min-h-screen items-center justify-center bg-background px-4"><div className="max-w-md text-center">
