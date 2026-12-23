@@ -29,3 +29,17 @@ export interface AdminAlerts {
   cafes: AdminCafe[];
   unread: number;
 }
+export type SupportMessageStatus = 'new' | 'read' | 'replied' | 'closed';
+export interface SupportMessage {
+  id: string;
+  name: string;
+  email: string;
+  cafe: string;
+  message: string;
+  status: SupportMessageStatus;
+  created_at: string;
+}
+export interface SupportInbox {
+  messages: SupportMessage[];
+  unread: number;
+}
