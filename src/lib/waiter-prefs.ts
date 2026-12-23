@@ -7,6 +7,7 @@ export const WAITER_LABELS: Record<string, { en: string; ar: string }> = {
   menu: { en: "Menu Management", ar: "القائمة" },
   orders: { en: "Orders", ar: "الطلبات" },
   settings: { en: "Settings", ar: "الإعدادات" },
+  settingsSubtitle: { en: "Language, theme, sound and your shift.", ar: "اللغة والمظهر والصوت وورديتك." },
   workspace: { en: "WORKSPACE", ar: "مساحة العمل" },
   waiter: { en: "Waiter", ar: "نادل" },
   waiterWorkspace: { en: "Waiter workspace", ar: "مساحة النادل" },

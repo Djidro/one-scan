@@ -382,3 +382,6 @@ html,body{overflow-x:clip;max-width:100%;}
 .checkout-drawer button,.checkout-drawer a,.checkout-drawer input,.checkout-drawer select,.checkout-drawer textarea,
 .modal-content button,.modal-content a,.modal-content input,.modal-content select,.modal-content textarea{touch-action:manipulation;}
 }
+
+.stampflow-gate-card .forgot-password{height:auto!important;min-height:36px;padding:8px 4px;background:transparent!important;color:#c4b5fd;overflow:visible;}
+@media(max-width:760px){.orders-table th:nth-child(1),.orders-table td:nth-child(1){width:40%}.orders-table th:nth-child(5),.orders-table td:nth-child(5){width:20%}.orders-table th:nth-child(6),.orders-table td:nth-child(6){width:40%}.orders-table .order-accept,.orders-table .order-flow{min-width:0;width:100%}.orders-table .order-accept button,.orders-table .order-flow button{width:100%;height:auto;min-height:36px;padding:8px 6px;white-space:normal}.orders-table td{overflow:visible}}
