@@ -30,7 +30,7 @@ export type Database = {
           id?: string
           restaurant_id: string
           role: string
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           content?: string
@@ -407,7 +407,7 @@ export type Database = {
           subtotal: number
           table_number: string
           total: number
-          user_id: string
+          user_id: string | null
           request_key: string | null
           cart_hash: string | null
           shift_id: string | null
@@ -443,7 +443,7 @@ export type Database = {
           subtotal?: number
           table_number?: string
           total: number
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           completed_at?: string | null
@@ -1008,6 +1008,17 @@ export type Database = {
     Functions: {
       claim_staff_invites: { Args: Record<string, never>; Returns: number }
       accept_order: { Args: { order_id: string; minutes: number }; Returns: string }
+      place_guest_order: {
+        Args: {
+          restaurant_slug: string
+          qr_id?: string
+          table_label?: string
+          customer_label?: string
+          cart?: Json
+          request_key?: string
+        }
+        Returns: { id: string; number: number }[]
+      }
       get_order_status: {
         Args: { order_id: string }
         Returns: {

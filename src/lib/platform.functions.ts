@@ -74,3 +74,12 @@ export const getOrderStatus = createServerFn({method:'POST'}).validator((v:unkno
 export const createRestaurant = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).validator((v:unknown)=>z.object({name:z.string().trim().min(2).max(100),currency:z.enum(['OMR','AED','SAR','QAR','KWD','BHD','USD','EUR','GBP'])}).parse(v)).handler(async({context,data})=>{
  const slug=data.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+crypto.randomUUID().slice(0,6);const {data:r,error}=await context.supabase.from('restaurants').insert({...data,slug,owner_id:context.userId}).select().single();if(error)throw new Error(error.message);return r;
 });
+
+export const submitGuestOrder = createServerFn({method:'POST'}).validator((v:unknown)=>z.object({slug:z.string().min(1).max(100),qr_id:z.string().uuid().optional(),table_label:z.string().trim().min(1).max(40),customer_name:z.string().trim().min(2).max(100),cart:z.array(z.object({id:z.string().uuid(),quantity:z.number().int().min(1).max(20)})).min(1).max(50),request_key:z.string().uuid().optional()}).parse(v)).handler(async({data})=>{
+ const env=anonDb(); if(!env) throw new Error('Ordering is not available right now'); const {url,key}=env;
+ const db=createClient<Database>(url,key,{auth:{persistSession:false},global:{fetch:(input,init)=>{const h=new Headers(init?.headers);if(key.startsWith('sb_')&&h.get('Authorization')===`Bearer ${key}`)h.delete('Authorization');h.set('apikey',key);return fetch(input,{...init,headers:h});}}});
+ const {data:rows,error}=await db.rpc('place_guest_order',{restaurant_slug:data.slug,...(data.qr_id?{qr_id:data.qr_id}:{}),table_label:data.table_label,customer_label:data.customer_name,cart:data.cart,...(data.request_key?{request_key:data.request_key}:{})});
+ if(error)throw new Error(error.message);
+ const row=rows?.[0]; if(!row)throw new Error('Order could not be placed');
+ return {number:row.number,id:row.id};
+});

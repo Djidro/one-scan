@@ -189,3 +189,16 @@ html,body{overflow-x:hidden;}
 .order-countdown{font-size:26px!important;}
 .order-accept{min-width:118px;}
 }
+
+/* Batch 1: owner landing, waiter light theme + RTL */
+.stampflow-landing .landing-card{max-width:460px;text-align:center}
+.stampflow-landing .landing-card h1{font-size:30px;line-height:1.25}
+.stampflow-landing .landing-card p{line-height:1.8}
+:root[data-theme="light"]{color-scheme:light;--background:oklch(.97 .008 295);--foreground:oklch(.22 .02 285);--card:oklch(1 0 0);--secondary:oklch(.94 .012 295);--muted-foreground:oklch(.45 .02 285);--accent:oklch(.92 .04 295);--border:oklch(.88 .015 295);--chart-grid:oklch(.88 .015 295)}
+:root[data-theme="light"] .google-button{background:#fff;color:#222}
+[dir="rtl"] .sidebar{inset:0 0 0 auto;border-right:none;border-left:1px solid var(--border)}
+[dir="rtl"] .main-area{grid-column:1}
+[dir="rtl"] .app-shell{grid-template-columns:minmax(0,1fr) 232px}
+[dir="rtl"] .data-table{text-align:right}
+[dir="rtl"] .nav-count{margin-left:0;margin-right:auto}
+@media(max-width:760px){[dir="rtl"] .sidebar{transform:translateX(100%)}[dir="rtl"] .sidebar.open{transform:translateX(0)}[dir="rtl"] .app-shell{display:block}}

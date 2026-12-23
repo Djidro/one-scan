@@ -3,7 +3,7 @@ import type { Section } from "./management";
 export type WorkspaceRole = "owner" | "waiter";
 
 /** Sections a waiter may open. Everything else is owner-only. */
-export const WAITER_SECTIONS: Section[] = ["sales", "orders", "menu", "shifts"];
+export const WAITER_SECTIONS: Section[] = ["sales", "orders", "menu", "shifts", "settings"];
 
 export function canAccessSection(role: WorkspaceRole, section: Section): boolean {
   return role === "owner" || WAITER_SECTIONS.includes(section);

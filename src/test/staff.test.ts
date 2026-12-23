@@ -15,10 +15,11 @@ import {
   PREP_MINUTE_OPTIONS,
 } from "@/lib/staff";
 import { sections, type Section } from "@/lib/management";
+import { waiterLabel } from "@/lib/waiter-prefs";
 
 describe("waiter role access", () => {
-  it("waiter can open sales, orders, menu, shifts only", () => {
-    for (const s of ["sales", "orders", "menu", "shifts"] as Section[])
+  it("waiter can open sales, orders, menu, shifts, settings only", () => {
+    for (const s of ["sales", "orders", "menu", "shifts", "settings"] as Section[])
       expect(canAccessSection("waiter", s)).toBe(true);
     for (const s of [
       "customers",
@@ -29,7 +30,6 @@ describe("waiter role access", () => {
       "referrals",
       "feedback",
       "analytics",
-      "settings",
       "staff",
     ] as Section[])
       expect(canAccessSection("waiter", s)).toBe(false);
@@ -38,7 +38,7 @@ describe("waiter role access", () => {
     const all = Object.keys(sections) as Section[];
     expect(visibleSections("owner", all)).toEqual(all);
     expect(visibleSections("waiter", all).sort()).toEqual(
-      ["menu", "orders", "sales", "shifts"].sort(),
+      ["menu", "orders", "sales", "settings", "shifts"].sort(),
     );
   });
 });
@@ -124,5 +124,12 @@ describe("order acceptance countdown", () => {
   it("waiter cannot edit menu, owner can", () => {
     expect(canEditMenu("waiter")).toBe(false);
     expect(canEditMenu("owner")).toBe(true);
+  });
+});
+
+describe("waiter settings labels", () => {
+  it("translates waiter nav to Arabic", () => {
+    expect(waiterLabel("orders", "ar")).toBe("الطلبات");
+    expect(waiterLabel("settings", "en")).toBe("Settings");
   });
 });
