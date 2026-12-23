@@ -18,27 +18,27 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { money } from "@/lib/loyalty";
 import { cartCount, filterPosProducts, posCategories, posTotal, shiftSummary } from "@/lib/staff";
+import { removeWaiter, openShift, closeShift, placePosSale } from "@/lib/operations.functions";
 import {
-  inviteWaiter,
-  removeWaiter,
-  openShift,
-  closeShift,
-  placePosSale,
-  createInviteLink,
-  revokeInviteLink,
-} from "@/lib/operations.functions";
-import { INVITE_LINK_MINUTES, inviteLinkStatus } from "@/lib/receipts";
+  createWaiterPinLink,
+  reissueWaiterPinLink,
+  revokeWaiterDevice,
+  waiterCloseShift,
+  waiterOpenShift,
+  waiterPlacePosSale,
+} from "@/lib/waiter.functions";
+import { WAITER_LINK_MINUTES } from "@/lib/waiter-device";
 import { useSession, useWorkspace } from "./session";
 
 function useStaffData() {
   const workspace = useWorkspace();
-  const { user } = useSession();
+  const { user, waiterDevice } = useSession();
   const qc = useQueryClient();
   const data = workspace.data;
   async function refresh() {
     await qc.invalidateQueries({ queryKey: ["workspace"] });
   }
-  return { workspace, user, data, refresh };
+  return { workspace, user, waiterDevice, data, refresh };
 }
 
 function ProductImage({
@@ -69,8 +69,9 @@ function ProductImage({
 }
 
 export function SalesSection() {
-  const { data, user, refresh } = useStaffData();
+  const { data, user, waiterDevice, refresh } = useStaffData();
   const sale = useServerFn(placePosSale);
+  const deviceSale = useServerFn(waiterPlacePosSale);
   const [qty, setQty] = useState<Record<string, number>>({});
   const [table, setTable] = useState("");
   const [customer, setCustomer] = useState("");
@@ -110,7 +111,7 @@ export function SalesSection() {
     }));
   const total = posTotal(lines);
   const count = cartCount(lines);
-  const myShift = data?.shifts.find((s) => s.user_id === user?.id && s.status === "open");
+  const myShift = data?.shifts.find((s) => s.status === "open" && (waiterDevice && !user ? !!s.staff_id : s.user_id === user?.id));
   const currency = data?.restaurant.currency ?? "OMR";
 
   useEffect(() => {
@@ -137,16 +138,11 @@ export function SalesSection() {
     submittingRef.current = true;
     setBusy(true);
     try {
-      const number = await sale({
-        data: {
-          restaurant_id: data.restaurant.id,
-          shift_id: myShift.id,
-          cart: lines.map((l) => ({ id: l.id, quantity: l.quantity })),
-          table_label: table,
-          customer_name: customer,
-          payment_method: payment,
-        },
-      });
+      const cart = lines.map((l) => ({ id: l.id, quantity: l.quantity }));
+      const number =
+        waiterDevice && !user
+          ? await deviceSale({ data: { device_token: waiterDevice.token, shift_id: myShift.id, cart, table_label: table, customer_name: customer, payment_method: payment } })
+          : await sale({ data: { restaurant_id: data.restaurant.id, shift_id: myShift.id, cart, table_label: table, customer_name: customer, payment_method: payment } });
       toast.success(`Sale #${number} done · ${money(total, currency)}`);
       setQty({});
       setTable("");
@@ -368,13 +364,16 @@ export function SalesSection() {
 }
 
 export function ShiftsSection() {
-  const { data, user, refresh } = useStaffData();
+  const { data, user, waiterDevice, refresh } = useStaffData();
   const open = useServerFn(openShift);
   const close = useServerFn(closeShift);
+  const deviceOpen = useServerFn(waiterOpenShift);
+  const deviceClose = useServerFn(waiterCloseShift);
+  const deviceOnly = !!waiterDevice && !user;
   const [busy, setBusy] = useState(false);
   if (!data) return <p className="loading-state">Sign in to see shifts.</p>;
   const currency = data.restaurant.currency;
-  const myShift = data.shifts.find((s) => s.user_id === user?.id && s.status === "open");
+  const myShift = data.shifts.find((s) => s.status === "open" && (deviceOnly ? !!s.staff_id : s.user_id === user?.id));
   const summary = myShift
     ? shiftSummary(data.orders, myShift.id, Number(myShift.opening_cash), data.refunds)
     : null;
@@ -419,13 +418,9 @@ export function ShiftsSection() {
                 const fd = new FormData(e.currentTarget);
                 void run(
                   () =>
-                    close({
-                      data: {
-                        shift_id: myShift.id,
-                        closing_cash: Number(fd.get("closing_cash")),
-                        notes: String(fd.get("notes") ?? ""),
-                      },
-                    }),
+                    deviceOnly
+                      ? deviceClose({ data: { device_token: waiterDevice.token, shift_id: myShift.id, closing_cash: Number(fd.get("closing_cash")), notes: String(fd.get("notes") ?? "") } })
+                      : close({ data: { shift_id: myShift.id, closing_cash: Number(fd.get("closing_cash")), notes: String(fd.get("notes") ?? "") } }),
                   "Shift closed",
                 );
               }}
@@ -467,12 +462,9 @@ export function ShiftsSection() {
                 const fd = new FormData(e.currentTarget);
                 void run(
                   () =>
-                    open({
-                      data: {
-                        restaurant_id: data.restaurant.id,
-                        opening_cash: Number(fd.get("opening_cash")),
-                      },
-                    }),
+                    deviceOnly
+                      ? deviceOpen({ data: { device_token: waiterDevice.token, opening_cash: Number(fd.get("opening_cash")) } })
+                      : open({ data: { restaurant_id: data.restaurant.id, opening_cash: Number(fd.get("opening_cash")) } }),
                   "Shift opened",
                 );
               }}
@@ -575,233 +567,153 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 export function StaffSection() {
   const { data, refresh } = useStaffData();
-  const invite = useServerFn(inviteWaiter);
   const remove = useServerFn(removeWaiter);
-  const createLink = useServerFn(createInviteLink);
-  const revokeLink = useServerFn(revokeInviteLink);
+  const createWaiter = useServerFn(createWaiterPinLink);
+  const reissue = useServerFn(reissueWaiterPinLink);
+  const revokeDevice = useServerFn(revokeWaiterDevice);
   const [busy, setBusy] = useState(false);
-  // Plain invite token is shown once, right after creation. Only its
-  // hash is stored, so an old link can never be shown again.
-  const [lastLink, setLastLink] = useState<{ restaurantId: string; link: string } | null>(null);
+  const [lastLink, setLastLink] = useState<{ restaurantId: string; link: string; name: string } | null>(null);
   if (!data) return <p className="loading-state">Sign in to manage staff.</p>;
-  if (data.role !== "owner")
-    return <p className="loading-state">Only the owner can manage staff.</p>;
+  if (data.role !== "owner") return <p className="loading-state">Only the owner can manage staff.</p>;
+  const devices = (data.waiterDevices ?? []) as {
+    id: string; staff_id: string; kind: string; device_label: string;
+    created_at: string; expires_at: string; revoked_at: string | null;
+    used_at: string | null; last_seen_at: string | null;
+  }[];
+  const staffName = new Map(data.staff.map((s) => [s.id, s.display_name || s.email || "Waiter"]));
 
   async function run(work: () => Promise<unknown>, message: string) {
     setBusy(true);
-    try {
-      await work();
-      toast.success(message);
-      await refresh();
-      return true;
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Staff update failed");
-      return false;
-    } finally {
-      setBusy(false);
-    }
+    try { await work(); toast.success(message); await refresh(); return true; }
+    catch (err) { toast.error(err instanceof Error ? err.message : "Staff update failed"); return false; }
+    finally { setBusy(false); }
   }
 
   return (
     <div className="grid gap-4">
       <section className="panel p-5">
-        <h2 className="text-base font-semibold">Add waiter</h2>
+        <h2 className="text-base font-semibold">Add waiter — name + PIN only</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Waiter signs in with this email. They can make sales, manage orders, refund with a reason,
-          and see receipts plus their own shift reports. They cannot see customers, staff or
-          settings.
+          Your cafe uses <strong>one owner email</strong>. Waiter creates nothing — no email, no
+          account. You set their name and PIN, send them the link, they enter the{" "}
+          <strong>PIN only</strong>. Link works once and expires in {WAITER_LINK_MINUTES} minutes.
+          That device then keeps waiter access to this cafe only, until you revoke it or remove
+          the waiter.
         </p>
         <form
           className="mt-4 flex flex-wrap items-end gap-3"
           onSubmit={(e) => {
             e.preventDefault();
             const fd = new FormData(e.currentTarget);
-            const email = String(fd.get("email") ?? "");
+            const name = String(fd.get("name") ?? "").trim();
+            const pin = String(fd.get("pin") ?? "").trim();
             const form = e.currentTarget;
-            void run(
-              () => invite({ data: { restaurant_id: data.restaurant.id, email } }),
-              "Waiter added",
-            ).then((ok) => {
-              if (ok) form.reset();
-            });
-          }}
-        >
-          <label className="text-xs">
-            Waiter email
-            <input
-              name="email"
-              type="email"
-              required
-              maxLength={255}
-              className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm"
-              placeholder="waiter@example.com"
-            />
-          </label>
-          <Button disabled={busy}>Add waiter</Button>
-        </form>
-      </section>
-
-      <section className="panel p-5">
-        <h2 className="text-base font-semibold">Waiter invite link</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Create a link and share it (WhatsApp, etc.). You already have the cafe account — the
-          waiter does <strong>not</strong> create a cafe. They sign in with their own email, then
-          join <strong>this cafe only</strong> as a waiter. The link works for{" "}
-          <strong>one waiter only</strong> and{" "}
-          <strong>expires in {INVITE_LINK_MINUTES} minutes</strong>. After the waiter joins, or
-          after {INVITE_LINK_MINUTES} minutes, the same link shows nothing and cannot be used again
-          — another person with the same link gets no access. The waiter who joined keeps access
-          until you remove them below. The link is shown once — copy it now.
-        </p>
-        <form
-          className="mt-4 flex flex-wrap items-end gap-3"
-          onSubmit={(e) => {
-            e.preventDefault();
             setBusy(true);
             void (async () => {
               try {
-                const created = await createLink({
-                  data: { restaurant_id: data.restaurant.id },
-                });
-                setLastLink({
-                  restaurantId: data.restaurant.id,
-                  link: `${window.location.origin}/join?token=${created.token}`,
-                });
-                toast.success(
-                  `Invite link created — copy it now, it expires in ${INVITE_LINK_MINUTES} minutes`,
-                );
-                await refresh();
+                const created = await createWaiter({ data: { restaurant_id: data.restaurant.id, name, pin } });
+                setLastLink({ restaurantId: data.restaurant.id, name, link: `${window.location.origin}/join?token=${created.token}` });
+                toast.success(`Waiter ${name} added — send the link + PIN now, link expires in ${WAITER_LINK_MINUTES} minutes`);
+                form.reset(); await refresh();
               } catch (err) {
-                toast.error(err instanceof Error ? err.message : "Could not create link");
-              } finally {
-                setBusy(false);
-              }
+                toast.error(err instanceof Error ? err.message : "Could not add waiter");
+              } finally { setBusy(false); }
             })();
           }}
         >
-          <p className="text-sm text-muted-foreground">
-            Expires in {INVITE_LINK_MINUTES} minutes · 1 waiter only
-          </p>
-          <Button disabled={busy}>
-            <Link2 /> Create invite link
-          </Button>
+          <label className="text-xs">Waiter name
+            <input name="name" required maxLength={100} placeholder="Ahmed"
+              className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm" />
+          </label>
+          <label className="text-xs">PIN (4-8 numbers)
+            <input name="pin" required inputMode="numeric" pattern="[0-9]{4,8}" maxLength={8} placeholder="1234"
+              className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm" />
+          </label>
+          <Button disabled={busy}>Add waiter + create link</Button>
         </form>
         {lastLink && lastLink.restaurantId === data.restaurant.id && (
           <div className="mt-4 grid gap-2 rounded-lg border border-border p-3">
-            <input
-              readOnly
-              value={lastLink.link}
-              aria-label="New waiter invite link"
+            <p className="text-sm">Send this link to <strong>{lastLink.name}</strong> with their PIN. Shown once.</p>
+            <input readOnly value={lastLink.link} aria-label="New waiter link"
               onFocus={(e) => e.currentTarget.select()}
-              className="w-full rounded-md border border-border bg-background p-2 text-sm"
-            />
+              className="w-full rounded-md border border-border bg-background p-2 text-sm" />
             <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                onClick={() => {
-                  void navigator.clipboard
-                    .writeText(lastLink.link)
-                    .then(() => toast.success("Invite link copied"))
-                    .catch(() => toast.error("Copy failed — select the link and copy it"));
-                }}
-              >
+              <Button size="sm" onClick={() => void navigator.clipboard.writeText(lastLink.link)
+                .then(() => toast.success("Link copied")).catch(() => toast.error("Copy failed — select the link and copy it"))}>
                 Copy link
               </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  const text = `Join ${data.restaurant.name} on StampFlow as a waiter. Link expires in ${INVITE_LINK_MINUTES} minutes and works once: ${lastLink.link}`;
-                  if (navigator.share) {
-                    void navigator
-                      .share({ title: "StampFlow waiter invite", text })
-                      .catch(() => {});
-                  } else {
-                    void navigator.clipboard
-                      .writeText(text)
-                      .then(() => toast.success("Invite message copied"))
-                      .catch(() => toast.error("Copy failed — select the link and copy it"));
-                  }
-                }}
-              >
-                <Share2 /> Share
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setLastLink(null)}>
-                Hide
-              </Button>
+              <Button size="sm" variant="outline" onClick={() => {
+                const text = `Join ${data.restaurant.name} on StampFlow as waiter. Open link, enter your PIN only. Link expires in ${WAITER_LINK_MINUTES} minutes and works once: ${lastLink.link}`;
+                if (navigator.share) void navigator.share({ title: "StampFlow waiter", text }).catch(() => {});
+                else void navigator.clipboard.writeText(text)
+                  .then(() => toast.success("Message copied")).catch(() => toast.error("Copy failed"));
+              }}><Share2 /> Share</Button>
+              <Button size="sm" variant="ghost" onClick={() => setLastLink(null)}>Hide</Button>
             </div>
           </div>
         )}
-        <h3 className="mt-5 text-sm font-semibold">Invite links</h3>
-        {!data.inviteLinks.length && (
-          <p className="mt-2 text-sm text-muted-foreground">No invite links yet.</p>
-        )}
+      </section>
+
+      <section className="panel p-5">
+        <h2 className="text-sm font-semibold">Waiters</h2>
+        {!data.staff.length && <p className="mt-2 text-sm text-muted-foreground">No waiters yet.</p>}
         <div className="mt-3 grid gap-2">
-          {data.inviteLinks.map((link) => {
-            const status = inviteLinkStatus(link, Date.now());
+          {data.staff.map((s) => (
+            <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm">
+              <span>{s.display_name || s.email || "Waiter"}{" "}
+                <small className="text-muted-foreground">
+                  {s.display_name ? "· PIN waiter" : s.user_id ? "· active" : "· old email waiter"}
+                </small>
+              </span>
+              <span className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" disabled={busy} onClick={() => {
+                  const pin = window.prompt(`New PIN for ${s.display_name || "waiter"} (4-8 numbers), or leave empty to keep old PIN`) ?? "";
+                  if (pin && !/^[0-9]{4,8}$/.test(pin)) { toast.error("PIN must be 4-8 numbers"); return; }
+                  setBusy(true);
+                  void (async () => {
+                    try {
+                      const created = await reissue({ data: { staff_id: s.id, ...(pin ? { pin } : {}) } });
+                      setLastLink({ restaurantId: data.restaurant.id, name: s.display_name || "Waiter", link: `${window.location.origin}/join?token=${created.token}` });
+                      toast.success(`New link created — expires in ${WAITER_LINK_MINUTES} minutes`);
+                      await refresh();
+                    } catch (err) { toast.error(err instanceof Error ? err.message : "Could not create link"); }
+                    finally { setBusy(false); }
+                  })();
+                }}><Link2 /> New device link</Button>
+                <Button variant="outline" size="sm" disabled={busy} onClick={() => {
+                  if (window.confirm(`Remove waiter ${s.display_name || s.email}? All their devices lose access now.`))
+                    void run(() => remove({ data: { id: s.id } }), "Waiter removed");
+                }}>Remove</Button>
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="panel p-5">
+        <h2 className="text-sm font-semibold">Waiter devices & links</h2>
+        {!devices.length && <p className="mt-2 text-sm text-muted-foreground">No devices yet.</p>}
+        <div className="mt-3 grid gap-2">
+          {devices.map((d) => {
+            const dead = !!d.revoked_at || !!d.used_at || Date.parse(d.expires_at) <= Date.now();
             return (
-              <div
-                key={link.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm"
-              >
-                <span>
-                  Created {new Date(link.created_at).toLocaleString()}{" "}
+              <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm">
+                <span>{staffName.get(d.staff_id) ?? "Waiter"} · {d.kind === "device" ? "device" : "link"}{" "}
                   <small className="text-muted-foreground">
-                    · {status} · used {link.use_count}/{link.max_uses} · expires{" "}
-                    {new Date(link.expires_at).toLocaleString()}
+                    · {d.revoked_at ? "revoked" : d.used_at ? "used" : Date.parse(d.expires_at) <= Date.now() ? "expired" : "active"}
+                    {" "}· created {new Date(d.created_at).toLocaleString()}
+                    {d.last_seen_at ? ` · last seen ${new Date(d.last_seen_at).toLocaleString()}` : ""}
                   </small>
                 </span>
-                {status === "active" && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => {
-                      if (window.confirm("Revoke this invite link? It will stop working."))
-                        void run(
-                          () => revokeLink({ data: { id: link.id } }),
-                          "Invite link revoked",
-                        );
-                    }}
-                  >
-                    Revoke
-                  </Button>
+                {!dead && (
+                  <Button variant="outline" size="sm" disabled={busy} onClick={() => {
+                    if (window.confirm(d.kind === "device" ? "Revoke this device? Waiter loses access on it now." : "Revoke this link?"))
+                      void run(() => revokeDevice({ data: { id: d.id } }), "Revoked");
+                  }}>Revoke</Button>
                 )}
               </div>
             );
           })}
-        </div>
-      </section>
-      <section className="panel p-5">
-        <h2 className="text-sm font-semibold">Waiters</h2>
-        {!data.staff.length && (
-          <p className="mt-2 text-sm text-muted-foreground">No waiters yet.</p>
-        )}
-        <div className="mt-3 grid gap-2">
-          {data.staff.map((s) => (
-            <div
-              key={s.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm"
-            >
-              <span>
-                {s.email}{" "}
-                <small className="text-muted-foreground">
-                  {s.user_id ? "· active" : "· waiting first sign-in"}
-                </small>
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={() => {
-                  if (window.confirm(`Remove waiter ${s.email}?`))
-                    void run(() => remove({ data: { id: s.id } }), "Waiter removed");
-                }}
-              >
-                Remove
-              </Button>
-            </div>
-          ))}
         </div>
       </section>
     </div>

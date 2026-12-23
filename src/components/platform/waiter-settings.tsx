@@ -9,7 +9,7 @@ import {
 } from "@/lib/waiter-prefs";
 
 export function WaiterSettings() {
-  const { user } = useSession();
+  const { user, waiterDevice } = useSession();
   const workspace = useWorkspace();
   const data = workspace.data;
   const [lang, setLang] = useState<WaiterLang>(() => getWaiterLang());
@@ -19,8 +19,8 @@ export function WaiterSettings() {
   );
   // Name/phone are device-only and keyed by account, so the next waiter
   // on a shared tablet never sees the previous waiter's details.
-  const nameKey = `stampflow-waiter-name:${user?.id ?? "anon"}`;
-  const phoneKey = `stampflow-waiter-phone:${user?.id ?? "anon"}`;
+  const nameKey = `stampflow-waiter-name:${user?.id ?? waiterDevice?.restaurantId ?? "anon"}`;
+  const phoneKey = `stampflow-waiter-phone:${user?.id ?? waiterDevice?.restaurantId ?? "anon"}`;
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   useEffect(() => {
@@ -59,14 +59,14 @@ export function WaiterSettings() {
         <h2>{t("myProfile")}</h2>
         <div className="form-grid">
           <label>{lang === "ar" ? "الاسم" : "My name"}
-            <input value={name} maxLength={100} placeholder={String(user?.user_metadata["full_name"] ?? "")}
+            <input value={name} maxLength={100} placeholder={waiterDevice?.name ?? String(user?.user_metadata["full_name"] ?? "")}
               onChange={(e) => { setName(e.target.value); localStorage.setItem(nameKey, e.target.value); }} />
           </label>
           <label>{lang === "ar" ? "الهاتف" : "My phone"}
             <input value={phone} maxLength={30} inputMode="tel"
               onChange={(e) => { setPhone(e.target.value); localStorage.setItem(phoneKey, e.target.value); }} />
           </label>
-          <p className="muted-copy">{user?.email}</p>
+          <p className="muted-copy">{waiterDevice && !user ? `${waiterDevice.name} · ${waiterDevice.restaurantName}` : user?.email}</p>
         </div>
       </section>
       <section className="settings-section">

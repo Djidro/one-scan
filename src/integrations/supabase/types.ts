@@ -856,7 +856,9 @@ export type Database = {
         Row: {
           id: string
           restaurant_id: string
-          email: string
+          email: string | null
+          display_name: string | null
+          active: boolean
           user_id: string | null
           role: string
           invited_by: string | null
@@ -867,7 +869,9 @@ export type Database = {
         Insert: {
           id?: string
           restaurant_id: string
-          email: string
+          email?: string | null
+          display_name?: string | null
+          active?: boolean
           user_id?: string | null
           role?: string
           invited_by?: string | null
@@ -877,7 +881,9 @@ export type Database = {
         Update: {
           id?: string
           restaurant_id?: string
-          email?: string
+          email?: string | null
+          display_name?: string | null
+          active?: boolean
           user_id?: string | null
           role?: string
           invited_by?: string | null
@@ -898,7 +904,8 @@ export type Database = {
         Row: {
           id: string
           restaurant_id: string
-          user_id: string
+          user_id: string | null
+          staff_id: string | null
           status: string
           opened_at: string
           closed_at: string | null
@@ -913,7 +920,8 @@ export type Database = {
         Insert: {
           id?: string
           restaurant_id: string
-          user_id: string
+          user_id?: string | null
+          staff_id?: string | null
           status?: string
           opened_at?: string
           closed_at?: string | null
@@ -927,7 +935,8 @@ export type Database = {
         Update: {
           id?: string
           restaurant_id?: string
-          user_id?: string
+          user_id?: string | null
+          staff_id?: string | null
           status?: string
           opened_at?: string
           closed_at?: string | null

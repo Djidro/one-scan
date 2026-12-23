@@ -15,16 +15,17 @@ import {
   validateRefund,
 } from "@/lib/receipts";
 import { refundOrder } from "@/lib/operations.functions";
+import { waiterRefundOrder } from "@/lib/waiter.functions";
 import { useSession, useWorkspace } from "./session";
 
 function useBatch2Data() {
   const workspace = useWorkspace();
-  const { user } = useSession();
+  const { user, waiterDevice } = useSession();
   const qc = useQueryClient();
   async function refresh() {
     await qc.invalidateQueries({ queryKey: ["workspace"] });
   }
-  return { user, data: workspace.data, refresh };
+  return { user, waiterDevice, data: workspace.data, refresh };
 }
 
 function escapeHtml(text: string): string {
@@ -36,8 +37,11 @@ function escapeHtml(text: string): string {
 }
 
 export function ReceiptsSection() {
-  const { data, refresh } = useBatch2Data();
-  const refund = useServerFn(refundOrder);
+  const { data, refresh, user, waiterDevice } = useBatch2Data();
+  const refundFn = useServerFn(refundOrder);
+  const deviceRefund = useServerFn(waiterRefundOrder);
+  const refund = (args: { data: { order_id: string; amount: number; reason: string; payment_method: "cash" | "card" } }) =>
+    waiterDevice && !user ? deviceRefund({ data: { device_token: waiterDevice.token, ...args.data } }) : refundFn(args);
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [busy, setBusy] = useState(false);

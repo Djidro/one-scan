@@ -102,7 +102,8 @@ export function searchReceipts<T extends ReceiptOrder>(orders: T[], search: stri
 
 export type ShiftLike = {
   id: string;
-  user_id: string;
+  user_id: string | null;
+  staff_id?: string | null;
   status: string;
   opened_at: string;
   closed_at?: string | null;

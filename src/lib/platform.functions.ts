@@ -21,7 +21,7 @@ export const getWorkspace = createServerFn({method:'POST'}).middleware([requireS
  await db.rpc('claim_staff_invites');
  const [owned,staffRows]=await Promise.all([
    db.from('restaurants').select('*').eq('owner_id',context.userId).order('created_at'),
-   db.from('restaurant_staff').select('*').eq('user_id',context.userId),
+   db.from('restaurant_staff').select('id,restaurant_id,email,display_name,user_id,role,active,invited_by,created_at,updated_at').eq('user_id',context.userId),
  ]);
  if(owned.error)throw new Error(owned.error.message);
  if(staffRows.error)throw new Error(staffRows.error.message);
@@ -52,7 +52,7 @@ export const getWorkspace = createServerFn({method:'POST'}).middleware([requireS
    role==='owner'?db.from('feedback').select('*').eq('restaurant_id',rid):empty,
    role==='owner'?db.from('message_logs').select('*').eq('restaurant_id',rid).limit(100):empty,
    db.from('menu_products').select('*').eq('restaurant_id',rid),
-   role==='owner'?db.from('restaurant_staff').select('*').eq('restaurant_id',rid).order('created_at'):db.from('restaurant_staff').select('*').eq('restaurant_id',rid).eq('user_id',context.userId),
+   role==='owner'?db.from('restaurant_staff').select('id,restaurant_id,email,display_name,user_id,role,active,invited_by,created_at,updated_at').eq('restaurant_id',rid).order('created_at'):db.from('restaurant_staff').select('id,restaurant_id,email,display_name,user_id,role,active,invited_by,created_at,updated_at').eq('restaurant_id',rid).eq('user_id',context.userId),
    role==='owner'?db.from('shifts').select('*').eq('restaurant_id',rid).order('opened_at',{ascending:false}).limit(200):db.from('shifts').select('*').eq('restaurant_id',rid).eq('user_id',context.userId).order('opened_at',{ascending:false}).limit(200),
    // Refunds: members read for receipts/reports (waiter UI shows own reports).
    db.from('refunds').select('*').eq('restaurant_id',rid).order('created_at',{ascending:false}).limit(1000),
@@ -60,9 +60,10 @@ export const getWorkspace = createServerFn({method:'POST'}).middleware([requireS
    role==='owner'?db.from('staff_invite_links').select('*').eq('restaurant_id',rid).order('created_at',{ascending:false}).limit(100):empty,
  ]);
  for(const r of [customers,orders,rewards,qr,campaigns,workflows,feedback,logs,products,staff,shifts,refunds,inviteLinks])if(r.error)throw new Error(r.error.message);
+ const waiterDevicesRes=(role==='owner'?await db.rpc('owner_waiter_devices' as never,{rid} as never):{data:[],error:null}) as {data:{id:string;staff_id:string;kind:string;device_label:string;created_at:string;expires_at:string;revoked_at:string|null;used_at:string|null;last_seen_at:string|null}[]|null;error:{message:string}|null};if(waiterDevicesRes.error)throw new Error(waiterDevicesRes.error.message);
  const [referrals,conversions,jobs,scans,audit]=role==='owner'?await Promise.all([db.from('referrals').select('*').eq('restaurant_id',rid),db.from('referral_conversions').select('*').eq('restaurant_id',rid),db.from('automation_jobs').select('*').eq('restaurant_id',rid).order('created_at',{ascending:false}).limit(100),db.from('qr_scans').select('*').eq('restaurant_id',rid).order('created_at',{ascending:false}).limit(1000),db.from('audit_logs').select('*').eq('restaurant_id',rid).order('created_at',{ascending:false}).limit(100)]):[empty,empty,empty,empty,empty];
  for(const r of [referrals,conversions,jobs,scans,audit])if(r.error)throw new Error(r.error.message);
- return {restaurants,restaurant,role,customers:customers.data??[],orders:orders.data??[],rewards:rewards.data??[],qr:qr.data??[],campaigns:campaigns.data??[],workflows:workflows.data??[],feedback:feedback.data??[],logs:logs.data??[],products:products.data??[],staff:staff.data??[],shifts:shifts.data??[],refunds:refunds.data??[],inviteLinks:inviteLinks.data??[],referrals:referrals.data??[],conversions:conversions.data??[],jobs:jobs.data??[],scans:scans.data??[],audit:audit.data??[]};
+ return {restaurants,restaurant,role,customers:customers.data??[],orders:orders.data??[],rewards:rewards.data??[],qr:qr.data??[],campaigns:campaigns.data??[],workflows:workflows.data??[],feedback:feedback.data??[],logs:logs.data??[],products:products.data??[],staff:staff.data??[],shifts:shifts.data??[],refunds:refunds.data??[],inviteLinks:inviteLinks.data??[],waiterDevices:waiterDevicesRes.data??[],referrals:referrals.data??[],conversions:conversions.data??[],jobs:jobs.data??[],scans:scans.data??[],audit:audit.data??[]};
 });
 export const registerCustomer = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).validator((v:unknown)=>registrationSchema.extend({restaurant_id:z.string().uuid(),referral_code:z.string().max(20).default('')}).parse(v)).handler(async({context,data})=>{
  const {error}=await context.supabase.rpc('register_loyalty',{rid:data.restaurant_id,customer_name:data.full_name,customer_email:data.email,customer_phone:data.phone,...(data.birthday?{customer_birthday:data.birthday}:{}),marketing:data.marketing_consent,referral_code:data.referral_code});if(error)throw new Error(error.code==='23505'?'You are already registered with this restaurant.':error.message);
@@ -89,3 +90,16 @@ export const submitGuestOrder = createServerFn({method:'POST'}).validator((v:unk
  const row=rows?.[0]; if(!row)throw new Error('Order could not be placed');
  return {number:row.number,id:row.id};
 });
+
+import type { Tables } from '@/integrations/supabase/types';
+export type Workspace = {
+  restaurants: Tables<'restaurants'>[]; restaurant: Tables<'restaurants'>;
+  role: 'owner' | 'waiter';
+  customers: Tables<'customers'>[]; orders: Tables<'orders'>[]; rewards: Tables<'rewards'>[];
+  qr: Tables<'qr_codes'>[]; campaigns: Tables<'campaigns'>[]; workflows: Tables<'workflows'>[];
+  feedback: Tables<'feedback'>[]; logs: Tables<'message_logs'>[]; products: Tables<'menu_products'>[];
+  staff: Tables<'restaurant_staff'>[]; shifts: Tables<'shifts'>[]; refunds: Tables<'refunds'>[];
+  inviteLinks: Tables<'staff_invite_links'>[]; waiterDevices: {id:string;staff_id:string;kind:string;device_label:string;created_at:string;expires_at:string;revoked_at:string|null;used_at:string|null;last_seen_at:string|null}[];
+  referrals: Tables<'referrals'>[]; conversions: Tables<'referral_conversions'>[];
+  jobs: Tables<'automation_jobs'>[]; scans: Tables<'qr_scans'>[]; audit: Tables<'audit_logs'>[];
+} | null;
