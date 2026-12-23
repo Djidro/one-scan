@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import { supportSchema } from "./support";
+import { notifyTelegram } from "./telegram";
 import { cleanEnvValue, isSupabaseSecretKey } from "@/integrations/supabase/env";
 
 /**
@@ -51,5 +52,8 @@ export const submitSupportMessage = createServerFn({ method: "POST" })
           : "Message could not be sent. Please try again.",
       );
     }
+    await notifyTelegram(
+      `💬 StampFlow support message\nName: ${data.name}\nEmail: ${data.email}\nCafe: ${data.cafe || "-"}\n\n${data.message}`,
+    );
     return true;
   });

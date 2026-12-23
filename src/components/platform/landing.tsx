@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { submitSupportMessage } from "@/lib/support.functions";
-import { SUPPORT_SUCCESS_MESSAGE } from "@/lib/support";
+import { SUPPORT_SUCCESS_MESSAGE, WHATSAPP_SUPPORT_URL } from "@/lib/support";
 
 const features = [
   { icon: QrCode, title: "QR Ordering", text: "Digital menus and orders" },
@@ -110,6 +110,9 @@ export function Landing({ onDemo }: { onDemo: () => void }) {
           <h2>Need help?</h2>
           <p>We're here to help you get started with StampFlow.</p>
           <div className="help-actions">
+            <a className="help-btn" href={WHATSAPP_SUPPORT_URL} target="_blank" rel="noreferrer">
+              <MessageCircle /> WhatsApp Support
+            </a>
             <button type="button" className="help-btn" onClick={() => setShowEmail(!showEmail)}>
               <Mail /> Email Support
             </button>

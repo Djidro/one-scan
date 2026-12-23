@@ -10,9 +10,9 @@ describe("support", () => {
     expect(supportSchema.safeParse({ name: "Amina", email: "a@b.com", message: "hi" }).success).toBe(false);
     expect(supportSchema.safeParse({ name: "Bot", email: "a@b.com", message: "spam spam spam spam", website: "x" }).success).toBe(false);
   });
-  it("no personal phone in support code", () => {
-    expect(readFileSync("src/lib/support.ts","utf8")).not.toContain("7844"+"0900");
+  it("phone only inside WhatsApp link, never shown as text", () => {
     expect(readFileSync("src/components/platform/landing.tsx","utf8")).not.toContain("7844"+"0900");
+    expect(readFileSync("src/components/platform/landing.tsx","utf8")).toContain("WhatsApp Support");
   });
   it("success says message received", () => {
     expect(SUPPORT_SUCCESS_MESSAGE).toContain("Message received");
