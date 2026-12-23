@@ -4,9 +4,9 @@ import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import type { Database } from '@/integrations/supabase/types';
 import { orderSchema, registrationSchema } from './loyalty';
-import { cleanEnvValue } from '@/integrations/supabase/env';
+import { cleanEnvValue, isSupabaseSecretKey } from '@/integrations/supabase/env';
 function anonDb(){
- const url=cleanEnvValue(import.meta.env['VITE_SUPABASE_URL']||process.env['SUPABASE_URL']); const key=cleanEnvValue(import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY']||process.env['SUPABASE_PUBLISHABLE_KEY']); if(!url||!key){console.error('[Supabase] Missing VITE_SUPABASE_URL/VITE_SUPABASE_PUBLISHABLE_KEY (or SUPABASE_* runtime vars)'); return null;}
+ const url=cleanEnvValue(import.meta.env['VITE_SUPABASE_URL']||process.env['SUPABASE_URL']); const key=cleanEnvValue(import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY']||process.env['SUPABASE_PUBLISHABLE_KEY']); if(!url||!key||isSupabaseSecretKey(key)){console.error('[Supabase] Missing VITE_SUPABASE_URL/VITE_SUPABASE_PUBLISHABLE_KEY (or SUPABASE_* runtime vars), or the publishable variable holds a secret key'); return null;}
  return {url,key};
 }
 export const getPublicRestaurant = createServerFn({method:'GET'}).validator((v: {slug:string})=>z.object({slug:z.string().min(1).max(100)}).parse(v)).handler(async({data})=>{

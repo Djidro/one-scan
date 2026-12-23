@@ -385,3 +385,13 @@ html,body{overflow-x:clip;max-width:100%;}
 
 .stampflow-gate-card .forgot-password{height:auto!important;min-height:36px;padding:8px 4px;background:transparent!important;color:#c4b5fd;overflow:visible;}
 @media(max-width:760px){.orders-table th:nth-child(1),.orders-table td:nth-child(1){width:40%}.orders-table th:nth-child(5),.orders-table td:nth-child(5){width:20%}.orders-table th:nth-child(6),.orders-table td:nth-child(6){width:40%}.orders-table .order-accept,.orders-table .order-flow{min-width:0;width:100%}.orders-table .order-accept button,.orders-table .order-flow button{width:100%;height:auto;min-height:36px;padding:8px 6px;white-space:normal}.orders-table td{overflow:visible}}
+
+/* Customer hero/AI cards are dark purple in both themes: keep their text light
+   even when the waiter light theme sets dark foreground tokens. */
+.customer-hero,.customer-ai{color:#f5f3ff;}
+.customer-ai>p{color:#cfc9ec;}
+.customer-ai-chips button{color:#f5f3ff;}
+.customer-ai-input input{color:#f5f3ff;}
+.customer-ai-input input::placeholder{color:#b8b0d9;}
+:root[data-theme="light"] .customer-table-badge{color:#6d28d9;}
+:root[data-theme="light"] .customer-eyebrow-plain{color:#7c3aed;}

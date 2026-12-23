@@ -165,3 +165,27 @@ export function formatCountdown(totalSeconds: number): string {
   const rest = s % 60;
   return `${String(m).padStart(2, "0")}:${String(rest).padStart(2, "0")}`;
 }
+
+/**
+ * Status changes allowed from the Orders screen. Pending/Confirmed orders
+ * move to Preparing only through accept_order (which sets the countdown),
+ * so "Preparing" is deliberately not a direct choice here. The database
+ * trigger enforces the same map.
+ */
+export function nextOrderStatuses(status: string): string[] {
+  switch (status) {
+    case "Pending":
+    case "Confirmed":
+      return ["Cancelled"];
+    case "Preparing":
+      return ["Ready", "Cancelled"];
+    case "Ready":
+      return ["Completed", "Cancelled"];
+    default:
+      return [];
+  }
+}
+
+export function isAcceptableOrderStatus(status: string): boolean {
+  return status === "Pending" || status === "Confirmed";
+}

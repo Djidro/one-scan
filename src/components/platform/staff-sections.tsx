@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Banknote,
   Coffee,
@@ -79,6 +79,19 @@ export function SalesSection() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [cartOpen, setCartOpen] = useState(false);
+  const submittingRef = useRef(false);
+  const cafeId = data?.restaurant.id;
+  const prevCafeRef = useRef(cafeId);
+  useEffect(() => {
+    // Cart/table/customer belong to one cafe; never carry them into another.
+    if (prevCafeRef.current && cafeId && prevCafeRef.current !== cafeId) {
+      setQty({});
+      setTable("");
+      setCustomer("");
+      setCartOpen(false);
+    }
+    if (cafeId) prevCafeRef.current = cafeId;
+  }, [cafeId]);
   const products = useMemo(() => data?.products ?? [], [data?.products]);
   const categories = useMemo(() => posCategories(products), [products]);
   const visible = useMemo(
@@ -120,7 +133,8 @@ export function SalesSection() {
       toast.error("Open your shift first to complete a sale.");
       return;
     }
-    if (!lines.length || !data) return;
+    if (!lines.length || !data || submittingRef.current) return;
+    submittingRef.current = true;
     setBusy(true);
     try {
       const number = await sale({
@@ -142,6 +156,7 @@ export function SalesSection() {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Sale failed");
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   }
@@ -501,6 +516,46 @@ export function ShiftsSection() {
                   ? `${s.order_count} orders · expected ${money(Number(s.expected_total ?? 0), currency)} · counted ${money(Number(s.closing_cash ?? 0), currency)}`
                   : `opening ${money(Number(s.opening_cash), currency)}`}
               </span>
+              {data.role === "owner" && s.status === "open" && s.user_id !== user?.id && (
+                <form
+                  className="flex flex-wrap items-end gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const fd = new FormData(e.currentTarget);
+                    if (
+                      window.confirm(
+                        "Close this staff shift with the counted cash? They will not be able to sell on it after.",
+                      )
+                    )
+                      void run(
+                        () =>
+                          close({
+                            data: {
+                              shift_id: s.id,
+                              closing_cash: Number(fd.get("closing_cash")),
+                              notes: "Closed by owner",
+                            },
+                          }),
+                        "Staff shift closed",
+                      );
+                  }}
+                >
+                  <label className="text-xs">
+                    Counted cash
+                    <input
+                      name="closing_cash"
+                      type="number"
+                      step="0.001"
+                      min="0"
+                      required
+                      className="mt-1 w-32 rounded-md border border-border bg-background p-2 text-sm"
+                    />
+                  </label>
+                  <Button size="sm" variant="outline" disabled={busy}>
+                    Close staff shift
+                  </Button>
+                </form>
+              )}
             </div>
           ))}
         </div>
@@ -527,7 +582,7 @@ export function StaffSection() {
   const [busy, setBusy] = useState(false);
   // Plain invite token is shown once, right after creation. Only its
   // hash is stored, so an old link can never be shown again.
-  const [lastLink, setLastLink] = useState("");
+  const [lastLink, setLastLink] = useState<{ restaurantId: string; link: string } | null>(null);
   if (!data) return <p className="loading-state">Sign in to manage staff.</p>;
   if (data.role !== "owner")
     return <p className="loading-state">Only the owner can manage staff.</p>;
@@ -538,8 +593,10 @@ export function StaffSection() {
       await work();
       toast.success(message);
       await refresh();
+      return true;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Staff update failed");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -560,11 +617,13 @@ export function StaffSection() {
             e.preventDefault();
             const fd = new FormData(e.currentTarget);
             const email = String(fd.get("email") ?? "");
+            const form = e.currentTarget;
             void run(
               () => invite({ data: { restaurant_id: data.restaurant.id, email } }),
               "Waiter added",
-            );
-            e.currentTarget.reset();
+            ).then((ok) => {
+              if (ok) form.reset();
+            });
           }}
         >
           <label className="text-xs">
@@ -604,7 +663,10 @@ export function StaffSection() {
                     max_uses: Number(fd.get("max_uses") ?? 1),
                   },
                 });
-                setLastLink(`${window.location.origin}/join?token=${created.token}`);
+                setLastLink({
+                  restaurantId: data.restaurant.id,
+                  link: `${window.location.origin}/join?token=${created.token}`,
+                });
                 toast.success("Invite link created — copy it now, it is shown once");
                 await refresh();
               } catch (err) {
@@ -645,11 +707,11 @@ export function StaffSection() {
             <Link2 /> Create invite link
           </Button>
         </form>
-        {lastLink && (
+        {lastLink && lastLink.restaurantId === data.restaurant.id && (
           <div className="mt-4 grid gap-2 rounded-lg border border-border p-3">
             <input
               readOnly
-              value={lastLink}
+              value={lastLink.link}
               aria-label="New waiter invite link"
               onFocus={(e) => e.currentTarget.select()}
               className="w-full rounded-md border border-border bg-background p-2 text-sm"
@@ -659,7 +721,7 @@ export function StaffSection() {
                 size="sm"
                 onClick={() => {
                   void navigator.clipboard
-                    .writeText(lastLink)
+                    .writeText(lastLink.link)
                     .then(() => toast.success("Invite link copied"))
                     .catch(() => toast.error("Copy failed — select the link and copy it"));
                 }}
@@ -670,7 +732,7 @@ export function StaffSection() {
                 size="sm"
                 variant="outline"
                 onClick={() => {
-                  const text = `Join ${data.restaurant.name} on StampFlow as a waiter: ${lastLink}`;
+                  const text = `Join ${data.restaurant.name} on StampFlow as a waiter: ${lastLink.link}`;
                   if (navigator.share) {
                     void navigator
                       .share({ title: "StampFlow waiter invite", text })
@@ -685,7 +747,7 @@ export function StaffSection() {
               >
                 <Share2 /> Share
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => setLastLink("")}>
+              <Button size="sm" variant="ghost" onClick={() => setLastLink(null)}>
                 Hide
               </Button>
             </div>

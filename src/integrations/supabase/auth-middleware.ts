@@ -4,7 +4,7 @@ import { createMiddleware } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from './types'
-import { cleanEnvValue } from './env'
+import { cleanEnvValue, isSupabaseSecretKey } from './env'
 
 
 
@@ -39,6 +39,12 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
     const SUPABASE_URL = cleanEnvValue(import.meta.env['VITE_SUPABASE_URL'] || process.env['SUPABASE_URL']);
     const SUPABASE_PUBLISHABLE_KEY = cleanEnvValue(import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY'] || process.env['SUPABASE_PUBLISHABLE_KEY']);
 
+    if (isSupabaseSecretKey(SUPABASE_PUBLISHABLE_KEY)) {
+      // Server functions must run as the caller (RLS), never as service_role.
+      console.error('[Supabase] Publishable key variable holds a secret/service-role key; refusing to run server functions with it.');
+      throw new Error('Supabase is misconfigured');
+    }
+
     if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
       const missing = [
         ...(!SUPABASE_URL ? ['SUPABASE_URL'] : []),
@@ -66,7 +72,7 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
       throw new Error('Unauthorized: Only Bearer tokens are supported');
     }
 
-    const token = authHeader.replace('Bearer ', '');
+    const token = authHeader.slice('Bearer '.length).trim();
     if (!token) {
       throw new Error('Unauthorized: No token provided');
     }
@@ -100,6 +106,12 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
 
     if (!data.claims.sub) {
       throw new Error('Unauthorized: No user ID found in token');
+    }
+
+    // The app has no anonymous sign-in flow; an anonymous token (if ever
+    // enabled in the dashboard) must not reach owner/customer mutations.
+    if ((data.claims as { is_anonymous?: unknown }).is_anonymous === true) {
+      throw new Error('Unauthorized: Anonymous sessions are not supported');
     }
 
     return next({

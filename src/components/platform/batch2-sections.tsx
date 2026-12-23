@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Printer, Search, Share2, Undo2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -41,6 +41,13 @@ export function ReceiptsSection() {
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [busy, setBusy] = useState(false);
+  const refundingRef = useRef(false);
+  const cafeId = data?.restaurant.id;
+  useEffect(() => {
+    // A receipt selected in one cafe must not stay open in another.
+    setSelectedId("");
+    setSearch("");
+  }, [cafeId]);
   const orders = useMemo(() => data?.orders ?? [], [data?.orders]);
   const refunds = useMemo(() => data?.refunds ?? [], [data?.refunds]);
   const receipts = useMemo(() => searchReceipts(orders, search), [orders, search]);
@@ -98,7 +105,7 @@ export function ReceiptsSection() {
 
   async function submitRefund(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!selected) return;
+    if (!selected || refundingRef.current) return;
     const fd = new FormData(e.currentTarget);
     const amount = Number(fd.get("amount"));
     const reason = String(fd.get("reason") ?? "");
@@ -114,6 +121,7 @@ export function ReceiptsSection() {
       )
     )
       return;
+    refundingRef.current = true;
     setBusy(true);
     try {
       await refund({
@@ -129,6 +137,7 @@ export function ReceiptsSection() {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Refund failed");
     } finally {
+      refundingRef.current = false;
       setBusy(false);
     }
   }
@@ -149,6 +158,9 @@ export function ReceiptsSection() {
           {receipts.length} completed sale{receipts.length === 1 ? "" : "s"}
           {search.trim() ? " matching your search" : ""}. Tap a receipt to view, reprint, share or
           refund.
+          {orders.length >= 1000
+            ? " Showing the latest 1,000 orders loaded; older receipts are kept in the database but not loaded here yet."
+            : ""}
         </p>
         {!receipts.length && (
           <p className="mt-3 text-sm text-muted-foreground">No completed sales found.</p>
@@ -386,6 +398,12 @@ export function ReportsSection() {
                   />
                   <Stat label="Opening cash" value={fmt(Number(shift.opening_cash))} />
                 </div>
+                {report.loadedOrderCount < report.orderCount && (
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Older orders from this shift are beyond the loaded window, so sales totals
+                    above are partial. Expected vs counted cash is still exact.
+                  </p>
+                )}
                 {shift.notes && (
                   <p className="mt-2 text-sm text-muted-foreground">Notes: {shift.notes}</p>
                 )}

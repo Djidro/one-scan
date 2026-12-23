@@ -30,6 +30,7 @@ export function OrderTracking({ restaurantId }: { restaurantId: string }) {
     queryFn: () => fetchStatus({ data: { order_id: tracked!.id } }),
     enabled: !!tracked,
     refetchInterval: (query) => {
+      if (query.state.status === "success" && !query.state.data) return false;
       const s = query.state.data?.status;
       return s === "Completed" || s === "Cancelled" ? false : 6000;
     },
@@ -37,11 +38,13 @@ export function OrderTracking({ restaurantId }: { restaurantId: string }) {
   });
 
   const data = status.data;
+  const notFound = status.isSuccess && !data;
   const state = data ? orderTrackingState(data.status) : "waiting";
   const remaining = countdownSeconds(data?.ready_at, now);
 
   useEffect(() => {
     if (state !== "preparing") return;
+    setNow(Date.now());
     const t = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(t);
   }, [state]);
@@ -54,7 +57,7 @@ export function OrderTracking({ restaurantId }: { restaurantId: string }) {
   };
 
   return (
-    <section className="order-tracking" role="status" aria-live="polite">
+    <section id="order-tracking" className="order-tracking" role="status" aria-live="polite">
       <div className="order-tracking-icon" aria-hidden="true">
         {state === "ready" || state === "completed" ? (
           <CheckCircle2 />
@@ -69,7 +72,9 @@ export function OrderTracking({ restaurantId }: { restaurantId: string }) {
           Order #{data?.number ?? tracked.number}
           {data?.table_number ? ` · ${data.table_number}` : ""}
         </strong>
-        {status.isError ? (
+        {notFound ? (
+          <p>We could not find this order. Please ask the waiter.</p>
+        ) : status.isError ? (
           <p>We could not refresh your order status. It is still with the restaurant.</p>
         ) : state === "waiting" ? (
           <p>Waiting for the waiter to accept your order…</p>
@@ -80,7 +85,7 @@ export function OrderTracking({ restaurantId }: { restaurantId: string }) {
               food is being prepared.
             </p>
             {remaining !== null && remaining > 0 ? (
-              <p className="order-countdown" aria-label={`${formatCountdown(remaining)} remaining`}>
+              <p className="order-countdown" aria-hidden="true">
                 <Clock3 aria-hidden="true" /> {formatCountdown(remaining)}
               </p>
             ) : (
@@ -102,7 +107,7 @@ export function OrderTracking({ restaurantId }: { restaurantId: string }) {
           </small>
         )}
       </div>
-      {(state === "completed" || state === "cancelled") && (
+      {(state === "completed" || state === "cancelled" || notFound || status.isError) && (
         <Button variant="ghost" size="icon" aria-label="Dismiss order tracking" onClick={dismiss}>
           <X />
         </Button>

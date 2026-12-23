@@ -115,6 +115,10 @@ export type ShiftLike = {
 
 export type ShiftReport = {
   orderCount: number;
+  /** Orders for this shift present in the loaded workspace window. When
+   * this is below orderCount, older orders were not loaded and the sales
+   * totals below are partial (expected cash stays authoritative). */
+  loadedOrderCount: number;
   totalSales: number;
   cashSales: number;
   cardSales: number;
@@ -163,7 +167,10 @@ export function shiftReport(
       : round3(Number(shift.opening_cash) + cashSales - cashRefunds);
   const countedCash = shift.closing_cash != null ? round3(Number(shift.closing_cash)) : null;
   return {
-    orderCount: mine.length,
+    // close_shift stored the true count; the loaded orders window is
+    // capped, so never report fewer orders than the shift recorded.
+    orderCount: Math.max(mine.length, shift.order_count ?? 0),
+    loadedOrderCount: mine.length,
     totalSales: sum(mine, "total"),
     cashSales,
     cardSales,

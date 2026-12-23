@@ -15,6 +15,8 @@ import {
   isValidPrepMinutes,
   orderTrackingState,
   PREP_MINUTE_OPTIONS,
+  nextOrderStatuses,
+  isAcceptableOrderStatus,
 } from "@/lib/staff";
 import { sections, type Section } from "@/lib/management";
 import { waiterLabel } from "@/lib/waiter-prefs";
@@ -165,5 +167,21 @@ describe("waiter settings labels", () => {
   it("translates waiter nav to Arabic", () => {
     expect(waiterLabel("orders", "ar")).toBe("الطلبات");
     expect(waiterLabel("settings", "en")).toBe("Settings");
+  });
+});
+
+describe("order status transitions", () => {
+  it("pending/confirmed accept via countdown, not direct Preparing/Completed", () => {
+    expect(nextOrderStatuses("Pending")).toEqual(["Cancelled"]);
+    expect(nextOrderStatuses("Confirmed")).toEqual(["Cancelled"]);
+    expect(isAcceptableOrderStatus("Pending")).toBe(true);
+    expect(isAcceptableOrderStatus("Confirmed")).toBe(true);
+    expect(isAcceptableOrderStatus("Preparing")).toBe(false);
+  });
+  it("preparing -> ready, ready -> completed, final states locked", () => {
+    expect(nextOrderStatuses("Preparing")).toEqual(["Ready", "Cancelled"]);
+    expect(nextOrderStatuses("Ready")).toEqual(["Completed", "Cancelled"]);
+    expect(nextOrderStatuses("Completed")).toEqual([]);
+    expect(nextOrderStatuses("Cancelled")).toEqual([]);
   });
 });

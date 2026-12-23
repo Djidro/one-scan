@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -26,11 +26,14 @@ function Join() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [joined, setJoined] = useState("");
+  const joiningRef = useRef(false);
 
   const next = `/join?token=${encodeURIComponent(token)}`;
   const validToken = /^[A-Za-z0-9_-]{32,128}$/.test(token);
 
   async function join() {
+    if (joiningRef.current) return;
+    joiningRef.current = true;
     setBusy(true);
     setError("");
     try {
@@ -43,6 +46,7 @@ function Join() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not join with this link");
     } finally {
+      joiningRef.current = false;
       setBusy(false);
     }
   }

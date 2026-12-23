@@ -34,6 +34,12 @@ function createSupabaseAdminClient() {
   const SUPABASE_URL = cleanEnvValue(import.meta.env['VITE_SUPABASE_URL'] || process.env['SUPABASE_URL']);
   const SUPABASE_SERVICE_ROLE_KEY = cleanEnvValue(process.env['SUPABASE_SERVICE_ROLE_KEY']);
 
+  if (SUPABASE_SERVICE_ROLE_KEY?.startsWith('sb_publishable_')) {
+    // A publishable key here would silently run "admin" work under RLS.
+    console.error('[Supabase] SUPABASE_SERVICE_ROLE_KEY holds a publishable key.');
+    throw new Error('Supabase service key is misconfigured');
+  }
+
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
     const missing = [
       ...(!SUPABASE_URL ? ['SUPABASE_URL'] : []),

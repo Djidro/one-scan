@@ -9,7 +9,10 @@ const FRIENDLY: Record<string, string> = {
   busy: 'The assistant is very busy right now. Please try again later.',
   assistant_disabled: 'The restaurant assistant is currently offline.',
   not_configured: 'The assistant is not set up yet.',
+  bad_request: 'That message could not be sent. Please shorten it and try again.',
   unauthorized: 'Please sign in again to use the assistant.',
+  assistant_unavailable: 'The assistant is temporarily unavailable.',
+  internal: 'The assistant is temporarily unavailable.',
 };
 
 // Calls the menu-assistant Edge Function (Gemini runs server-side; no AI key in the browser).

@@ -17,12 +17,20 @@ export function WaiterSettings() {
   const [sound, setSound] = useState(
     () => typeof localStorage === "undefined" || localStorage.getItem("one-scan-order-sound") !== "off",
   );
-  const [name, setName] = useState(() => typeof localStorage === "undefined" ? "" : localStorage.getItem("stampflow-waiter-name") ?? "");
-  const [phone, setPhone] = useState(() => typeof localStorage === "undefined" ? "" : localStorage.getItem("stampflow-waiter-phone") ?? "");
+  // Name/phone are device-only and keyed by account, so the next waiter
+  // on a shared tablet never sees the previous waiter's details.
+  const nameKey = `stampflow-waiter-name:${user?.id ?? "anon"}`;
+  const phoneKey = `stampflow-waiter-phone:${user?.id ?? "anon"}`;
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  useEffect(() => {
+    setName(localStorage.getItem(nameKey) ?? "");
+    setPhone(localStorage.getItem(phoneKey) ?? "");
+  }, [nameKey, phoneKey]);
   useEffect(() => { saveWaiterPrefs(lang, theme); }, [lang, theme]);
   const t = (k: string) => waiterLabel(k, lang);
   const openShift = data?.shifts.find((s) => !s.closed_at);
-  const summary = openShift && data ? shiftSummary(data.orders, openShift.id, Number(openShift.opening_cash)) : null;
+  const summary = openShift && data ? shiftSummary(data.orders, openShift.id, Number(openShift.opening_cash), data.refunds) : null;
   const currency = data?.restaurant.currency ?? "OMR";
   return (
     <div className="setting-layout">
@@ -52,11 +60,11 @@ export function WaiterSettings() {
         <div className="form-grid">
           <label>{lang === "ar" ? "الاسم" : "My name"}
             <input value={name} maxLength={100} placeholder={String(user?.user_metadata["full_name"] ?? "")}
-              onChange={(e) => { setName(e.target.value); localStorage.setItem("stampflow-waiter-name", e.target.value); }} />
+              onChange={(e) => { setName(e.target.value); localStorage.setItem(nameKey, e.target.value); }} />
           </label>
           <label>{lang === "ar" ? "الهاتف" : "My phone"}
             <input value={phone} maxLength={30} inputMode="tel"
-              onChange={(e) => { setPhone(e.target.value); localStorage.setItem("stampflow-waiter-phone", e.target.value); }} />
+              onChange={(e) => { setPhone(e.target.value); localStorage.setItem(phoneKey, e.target.value); }} />
           </label>
           <p className="muted-copy">{user?.email}</p>
         </div>

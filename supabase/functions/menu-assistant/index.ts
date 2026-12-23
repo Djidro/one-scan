@@ -7,7 +7,7 @@ import { createProvider } from '../_shared/ai/registry.ts';
 import { RESPONSE_SCHEMA, buildSystemInstruction, parseAssistantOutput, validateAssistantRequest, type MenuItem } from '../_shared/assistant.ts';
 
 const env = (k: string) => Deno.env.get(k);
-const intEnv = (k: string, d: number) => { const n = Number(env(k)); return Number.isFinite(n) && n > 0 ? n : d; };
+const intEnv = (k: string, d: number) => { const n = Math.floor(Number(env(k))); return Number.isFinite(n) && n > 0 ? Math.min(n, 100000) : d; };
 
 Deno.serve(async (req) => {
   const cors = corsHeaders(req.headers.get('origin'), env('ALLOWED_ORIGINS'));
@@ -24,47 +24,54 @@ Deno.serve(async (req) => {
     const admin = createClient(url, service, opts);
 
     const { data: auth, error: authErr } = await userDb.auth.getUser(authHeader.slice(7));
-    if (authErr || !auth.user) return errorResponse(401, 'unauthorized', 'Your session has expired. Sign in again.', cors);
+    if (authErr || !auth.user || auth.user.is_anonymous) return errorResponse(401, 'unauthorized', 'Your session has expired. Sign in again.', cors);
     const userId = auth.user.id;
 
     const input = validateAssistantRequest(await req.json().catch(() => null), UUID_RE);
     if (!input) return errorResponse(400, 'bad_request', 'Invalid request', cors);
 
-    const { data: allowed } = await userDb.rpc('consume_request', { action_name: 'assistant' });
-    if (allowed !== true) return errorResponse(429, 'rate_limited', 'You have reached the hourly assistant limit. Try again later.', cors);
-
-    const { data: restaurant } = await userDb.rpc('get_public_restaurant', { rid: input.restaurant_id }).single();
-    if (!restaurant) return errorResponse(404, 'not_found', 'Restaurant not found', cors);
+    const { data: restaurant, error: restaurantErr } = await userDb.rpc('get_public_restaurant', { rid: input.restaurant_id }).single();
+    if (restaurantErr || !restaurant) return errorResponse(404, 'not_found', 'Restaurant not found', cors);
     if (!restaurant.assistant_enabled) return errorResponse(403, 'assistant_disabled', 'The assistant is offline for this restaurant', cors);
 
-    const { data: quota } = await admin.rpc('consume_ai_quota', {
-      p_restaurant: input.restaurant_id, p_restaurant_limit: intEnv('AI_RESTAURANT_DAILY_LIMIT', 300), p_global_limit: intEnv('AI_GLOBAL_DAILY_LIMIT', 800),
-    });
-    if (quota !== 'ok') return errorResponse(429, 'busy', 'The assistant is very busy right now. Please try again later.', cors);
-
-    const { data: products } = await userDb.from('menu_products')
+    const { data: products, error: productsErr } = await userDb.from('menu_products')
       .select('id,name,category,description,price,ingredients,available').eq('restaurant_id', input.restaurant_id).order('category').limit(400);
+    if (productsErr) throw new Error(`menu lookup failed: ${productsErr.message}`);
     const menu = (products ?? []) as MenuItem[];
-    const { data: hist } = await userDb.from('assistant_messages').select('role,content')
+    const { data: hist, error: histErr } = await userDb.from('assistant_messages').select('role,content')
       .eq('restaurant_id', input.restaurant_id).eq('user_id', userId).order('created_at', { ascending: false }).limit(12);
+    if (histErr) throw new Error(`history lookup failed: ${histErr.message}`);
     const history = ((hist ?? []) as { role: 'user' | 'assistant'; content: string }[]).reverse();
 
     // Env secret wins; otherwise a key stored in Supabase Vault (server-only).
+    // Resolve the provider before consuming quota so a missing AI key does
+    // not burn the customer's hourly/daily allowance.
     const geminiKey = env('GEMINI_API_KEY') || ((await admin.rpc('get_server_secret', { secret_name: 'gemini_api_key' })).data as string | null) || undefined;
     const provider = createProvider((k) => (k === 'GEMINI_API_KEY' ? geminiKey : env(k)));
+
+    const { data: allowed, error: allowedErr } = await userDb.rpc('consume_request', { action_name: 'assistant' });
+    if (allowedErr) throw new Error(`rate limit check failed: ${allowedErr.message}`);
+    if (allowed !== true) return errorResponse(429, 'rate_limited', 'You have reached the hourly assistant limit. Try again later.', cors);
+
+    const { data: quota, error: quotaErr } = await admin.rpc('consume_ai_quota', {
+      p_restaurant: input.restaurant_id, p_restaurant_limit: intEnv('AI_RESTAURANT_DAILY_LIMIT', 300), p_global_limit: intEnv('AI_GLOBAL_DAILY_LIMIT', 800),
+    });
+    if (quotaErr) throw new Error(`ai quota check failed: ${quotaErr.message}`);
+    if (quota !== 'ok') return errorResponse(429, 'busy', 'The assistant is very busy right now. Please try again later.', cors);
     const result = await provider.generate({
       system: buildSystemInstruction({ name: restaurant.name, currency: restaurant.currency, language: restaurant.language ?? 'en' }, menu),
       messages: [...history.map((h) => ({ role: h.role, text: h.content })), { role: 'user', text: input.message }],
       jsonSchema: RESPONSE_SCHEMA,
-      maxOutputTokens: 1024,
+      maxOutputTokens: 4096, // thinking models can spend the budget before emitting JSON; 1024 risked empty replies
     });
     const out = parseAssistantOutput(result.text, menu);
     if (!out.text) throw new AiProviderError('empty_response', 'Empty assistant reply');
 
-    await admin.from('assistant_messages').insert([
+    const { error: saveErr } = await admin.from('assistant_messages').insert([
       { restaurant_id: input.restaurant_id, user_id: userId, role: 'user', content: input.message },
       { restaurant_id: input.restaurant_id, user_id: userId, role: 'assistant', content: out.text },
     ]);
+    if (saveErr) log('menu-assistant', 'warn', 'history save failed', { reqId, code: saveErr.code });
     log('menu-assistant', 'info', 'answered', { reqId, provider: provider.name, model: result.model, recs: out.recommendations.length });
     return jsonResponse(200, { text: out.text, recommendations: out.recommendations, provider: provider.name, model: result.model }, cors);
   } catch (e) {

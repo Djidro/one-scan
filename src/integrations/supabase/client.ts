@@ -4,7 +4,7 @@
 // Import like this:  import { supabase } from "@/integrations/supabase/client";
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
-import { cleanEnvValue } from './env';
+import { cleanEnvValue, isSupabaseSecretKey } from './env';
 
 function isNewSupabaseApiKey(value: string): boolean {
   return value.startsWith('sb_publishable_') || value.startsWith('sb_secret_');
@@ -41,6 +41,16 @@ function createSupabaseClient() {
   const SUPABASE_URL = cleanEnvValue(import.meta.env['VITE_SUPABASE_URL'] || serverEnv('SUPABASE_URL'));
   const SUPABASE_PUBLISHABLE_KEY =
     cleanEnvValue(import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY'] || serverEnv('SUPABASE_PUBLISHABLE_KEY'));
+
+  // A secret/service-role key pasted into a VITE_* variable would ship in
+  // the browser bundle and bypass RLS. Refuse to use it (rotate it if this
+  // ever fires on a deployed build: it was already exposed).
+  if (isSupabaseSecretKey(SUPABASE_PUBLISHABLE_KEY)) {
+    console.error('[Supabase] VITE_SUPABASE_PUBLISHABLE_KEY holds a secret/service-role key. Use the publishable key and rotate the exposed secret.');
+    return createClient<Database>('https://placeholder.supabase.co', 'placeholder-publishable-key', {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  }
 
   if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
     const missing = [

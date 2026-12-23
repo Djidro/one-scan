@@ -177,3 +177,26 @@ describe("receipt text + invite link status", () => {
     expect(inviteLinkStatus({ ...base, use_count: 2 }, now)).toBe("used up");
   });
 });
+
+describe("shift report loaded window", () => {
+  it("never reports fewer orders than close_shift recorded", () => {
+    const report = shiftReport(
+      {
+        id: "s1",
+        user_id: "w1",
+        status: "closed",
+        opened_at: "2026-12-23T08:00:00Z",
+        closed_at: "2026-12-23T16:00:00Z",
+        opening_cash: 20,
+        closing_cash: 30,
+        expected_total: 30,
+        order_count: 1500,
+      },
+      [order({})],
+      [],
+    );
+    expect(report.orderCount).toBe(1500);
+    expect(report.loadedOrderCount).toBe(1);
+    expect(report.expectedCash).toBe(30);
+  });
+});

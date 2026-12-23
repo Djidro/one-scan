@@ -3,6 +3,9 @@
 // Records a QR scan through the qr-scan Edge Function. Identity is a server-signed token that is
 // stored per restaurant; the browser never chooses its own scan session id.
 export async function recordScan(restaurantId: string, qrId?: string): Promise<string | null> {
+  // No QR id = plain menu visit: not a scan, and the server would otherwise
+  // return some other QR's table label and overwrite the customer's table.
+  if (!qrId) return null;
   const key = `scan-token:${restaurantId}`;
   try {
     const token = localStorage.getItem(key) ?? undefined;

@@ -1,6 +1,6 @@
 -- Run with: npx supabase test db   (requires `supabase start`). NOT executed during authoring (no Postgres available).
 BEGIN;
-SELECT plan(10);
+SELECT plan(13);
 
 -- Fixtures: two owners, two restaurants, one product each
 INSERT INTO auth.users (id, instance_id, aud, role, email) VALUES
@@ -19,12 +19,15 @@ SET LOCAL ROLE anon;
 SELECT throws_ok($$SELECT * FROM public.restaurants$$, '42501', NULL, 'anon cannot read restaurants table');
 SELECT throws_ok($$SELECT public.record_qr_scan('a0000000-0000-4000-8000-000000000001', NULL, gen_random_uuid())$$, '42501', NULL, 'anon cannot call record_qr_scan');
 SELECT throws_ok($$SELECT * FROM public.request_limits$$, '42501', NULL, 'anon cannot read request_limits');
+SELECT throws_ok($$SELECT * FROM public.place_guest_order('resto-a', NULL, 'T1', 'Guest Name', '[{"id":"a1000000-0000-4000-8000-000000000001","quantity":20},{"id":"a1000000-0000-4000-8000-000000000001","quantity":20}]'::jsonb, NULL)$$, 'P0001', 'Invalid order item', 'guest duplicate cart lines cannot bypass the quantity cap');
 RESET ROLE;
 
 -- Restaurant isolation (owner A)
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims', '{"sub":"aaaaaaaa-0000-4000-8000-00000000000a","role":"authenticated"}', true);
 SELECT is((SELECT count(*)::int FROM public.restaurants), 1, 'owner A sees only own restaurant');
+SELECT throws_ok($$INSERT INTO public.shifts (restaurant_id, user_id) VALUES ('a0000000-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-00000000000a')$$, '42501', NULL, 'shifts are written only through open_shift/close_shift RPCs');
+SELECT throws_ok($$UPDATE public.restaurant_staff SET email = 'x@test.dev'$$, '42501', NULL, 'staff rows cannot be updated directly');
 UPDATE public.menu_products SET price = 1 WHERE id = 'b1000000-0000-4000-8000-000000000002';
 RESET ROLE;
 SELECT is((SELECT price FROM public.menu_products WHERE id = 'b1000000-0000-4000-8000-000000000002'), 7.00::numeric, 'owner A cannot change restaurant B prices');
