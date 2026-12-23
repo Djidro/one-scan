@@ -33,6 +33,8 @@ export const getWorkspace = createServerFn({method:'POST'}).middleware([requireS
    staffRestaurants=res.data??[];
  }
  const restaurants=[...(owned.data??[]),...staffRestaurants];
+ // Cafe isolation: only owned + staff cafes are listed; a requested id
+ // outside that set is ignored (never loads another cafe's data).
  const restaurant=restaurants.find(r=>r.id===data.restaurant_id)??restaurants[0];
  if(!restaurant)return null;
  const role: 'owner'|'waiter' = restaurant.owner_id===context.userId ? 'owner' : 'waiter';
@@ -40,9 +42,9 @@ export const getWorkspace = createServerFn({method:'POST'}).middleware([requireS
  const empty={data:[],error:null};
  // Waiters only receive orders, menu, shifts and their own staff row.
  // Owner-only records are never sent to a waiter client.
- const [customers,orders,rewards,qr,campaigns,workflows,feedback,logs,products,staff,shifts]=await Promise.all([
+ const [customers,orders,rewards,qr,campaigns,workflows,feedback,logs,products,staff,shifts,refunds,inviteLinks]=await Promise.all([
    role==='owner'?db.from('customers').select('*').eq('restaurant_id',rid).order('created_at',{ascending:false}).limit(500):empty,
-   db.from('orders').select('*').eq('restaurant_id',rid).order('created_at',{ascending:false}).limit(500),
+   db.from('orders').select('*').eq('restaurant_id',rid).order('created_at',{ascending:false}).limit(1000),
    role==='owner'?db.from('rewards').select('*').eq('restaurant_id',rid).limit(500):empty,
    role==='owner'?db.from('qr_codes').select('*').eq('restaurant_id',rid):empty,
    role==='owner'?db.from('campaigns').select('*').eq('restaurant_id',rid):empty,
@@ -52,11 +54,15 @@ export const getWorkspace = createServerFn({method:'POST'}).middleware([requireS
    db.from('menu_products').select('*').eq('restaurant_id',rid),
    role==='owner'?db.from('restaurant_staff').select('*').eq('restaurant_id',rid).order('created_at'):db.from('restaurant_staff').select('*').eq('restaurant_id',rid).eq('user_id',context.userId),
    role==='owner'?db.from('shifts').select('*').eq('restaurant_id',rid).order('opened_at',{ascending:false}).limit(200):db.from('shifts').select('*').eq('restaurant_id',rid).eq('user_id',context.userId).order('opened_at',{ascending:false}).limit(200),
+   // Refunds: members read for receipts/reports (waiter UI shows own reports).
+   db.from('refunds').select('*').eq('restaurant_id',rid).order('created_at',{ascending:false}).limit(1000),
+   // Invite links: owner only, never sent to a waiter client.
+   role==='owner'?db.from('staff_invite_links').select('*').eq('restaurant_id',rid).order('created_at',{ascending:false}).limit(100):empty,
  ]);
- for(const r of [customers,orders,rewards,qr,campaigns,workflows,feedback,logs,products,staff,shifts])if(r.error)throw new Error(r.error.message);
+ for(const r of [customers,orders,rewards,qr,campaigns,workflows,feedback,logs,products,staff,shifts,refunds,inviteLinks])if(r.error)throw new Error(r.error.message);
  const [referrals,conversions,jobs,scans,audit]=role==='owner'?await Promise.all([db.from('referrals').select('*').eq('restaurant_id',rid),db.from('referral_conversions').select('*').eq('restaurant_id',rid),db.from('automation_jobs').select('*').eq('restaurant_id',rid).order('created_at',{ascending:false}).limit(100),db.from('qr_scans').select('*').eq('restaurant_id',rid).order('created_at',{ascending:false}).limit(1000),db.from('audit_logs').select('*').eq('restaurant_id',rid).order('created_at',{ascending:false}).limit(100)]):[empty,empty,empty,empty,empty];
  for(const r of [referrals,conversions,jobs,scans,audit])if(r.error)throw new Error(r.error.message);
- return {restaurants,restaurant,role,customers:customers.data??[],orders:orders.data??[],rewards:rewards.data??[],qr:qr.data??[],campaigns:campaigns.data??[],workflows:workflows.data??[],feedback:feedback.data??[],logs:logs.data??[],products:products.data??[],staff:staff.data??[],shifts:shifts.data??[],referrals:referrals.data??[],conversions:conversions.data??[],jobs:jobs.data??[],scans:scans.data??[],audit:audit.data??[]};
+ return {restaurants,restaurant,role,customers:customers.data??[],orders:orders.data??[],rewards:rewards.data??[],qr:qr.data??[],campaigns:campaigns.data??[],workflows:workflows.data??[],feedback:feedback.data??[],logs:logs.data??[],products:products.data??[],staff:staff.data??[],shifts:shifts.data??[],refunds:refunds.data??[],inviteLinks:inviteLinks.data??[],referrals:referrals.data??[],conversions:conversions.data??[],jobs:jobs.data??[],scans:scans.data??[],audit:audit.data??[]};
 });
 export const registerCustomer = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).validator((v:unknown)=>registrationSchema.extend({restaurant_id:z.string().uuid(),referral_code:z.string().max(20).default('')}).parse(v)).handler(async({context,data})=>{
  const {error}=await context.supabase.rpc('register_loyalty',{rid:data.restaurant_id,customer_name:data.full_name,customer_email:data.email,customer_phone:data.phone,...(data.birthday?{customer_birthday:data.birthday}:{}),marketing:data.marketing_consent,referral_code:data.referral_code});if(error)throw new Error(error.code==='23505'?'You are already registered with this restaurant.':error.message);

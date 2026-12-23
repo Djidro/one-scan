@@ -1,5 +1,16 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Banknote, Coffee, CreditCard, Minus, Plus, Search, ShoppingCart, X } from "lucide-react";
+import {
+  Banknote,
+  Coffee,
+  CreditCard,
+  Link2,
+  Minus,
+  Plus,
+  Search,
+  Share2,
+  ShoppingCart,
+  X,
+} from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
@@ -13,7 +24,10 @@ import {
   openShift,
   closeShift,
   placePosSale,
+  createInviteLink,
+  revokeInviteLink,
 } from "@/lib/operations.functions";
+import { inviteLinkStatus } from "@/lib/receipts";
 import { useSession, useWorkspace } from "./session";
 
 function useStaffData() {
@@ -347,7 +361,7 @@ export function ShiftsSection() {
   const currency = data.restaurant.currency;
   const myShift = data.shifts.find((s) => s.user_id === user?.id && s.status === "open");
   const summary = myShift
-    ? shiftSummary(data.orders, myShift.id, Number(myShift.opening_cash))
+    ? shiftSummary(data.orders, myShift.id, Number(myShift.opening_cash), data.refunds)
     : null;
 
   async function run(work: () => Promise<unknown>, message: string) {
@@ -373,11 +387,12 @@ export function ShiftsSection() {
               Opened {new Date(myShift.opened_at).toLocaleString()} · Opening cash{" "}
               {money(Number(myShift.opening_cash), currency)}
             </p>
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
               <Stat label="Orders" value={String(summary.orderCount)} />
               <Stat label="Total sales" value={money(summary.totalSales, currency)} />
               <Stat label="Cash sales" value={money(summary.cashSales, currency)} />
               <Stat label="Card sales" value={money(summary.cardSales, currency)} />
+              <Stat label="Refunds" value={money(summary.totalRefunds, currency)} />
             </div>
             <p className="mt-3 text-sm">
               Expected cash in drawer: <strong>{money(summary.expectedCash, currency)}</strong>
@@ -507,7 +522,12 @@ export function StaffSection() {
   const { data, refresh } = useStaffData();
   const invite = useServerFn(inviteWaiter);
   const remove = useServerFn(removeWaiter);
+  const createLink = useServerFn(createInviteLink);
+  const revokeLink = useServerFn(revokeInviteLink);
   const [busy, setBusy] = useState(false);
+  // Plain invite token is shown once, right after creation. Only its
+  // hash is stored, so an old link can never be shown again.
+  const [lastLink, setLastLink] = useState("");
   if (!data) return <p className="loading-state">Sign in to manage staff.</p>;
   if (data.role !== "owner")
     return <p className="loading-state">Only the owner can manage staff.</p>;
@@ -530,8 +550,9 @@ export function StaffSection() {
       <section className="panel p-5">
         <h2 className="text-base font-semibold">Add waiter</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Waiter signs in with this email. They can make sales, edit menu, manage orders and
-          open/close their shift. They cannot see sales reports, customers or settings.
+          Waiter signs in with this email. They can make sales, manage orders, refund with a reason,
+          and see receipts plus their own shift reports. They cannot see customers, staff or
+          settings.
         </p>
         <form
           className="mt-4 flex flex-wrap items-end gap-3"
@@ -559,6 +580,156 @@ export function StaffSection() {
           </label>
           <Button disabled={busy}>Add waiter</Button>
         </form>
+      </section>
+
+      <section className="panel p-5">
+        <h2 className="text-base font-semibold">Waiter invite link</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Create a link and share it (WhatsApp, etc.). The waiter signs in or creates an account,
+          then joins <strong>this cafe only</strong> as a waiter. The link is shown once — copy it
+          now. Anyone with the link can join until it expires, is used up, or you revoke it.
+        </p>
+        <form
+          className="mt-4 flex flex-wrap items-end gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const fd = new FormData(e.currentTarget);
+            setBusy(true);
+            void (async () => {
+              try {
+                const created = await createLink({
+                  data: {
+                    restaurant_id: data.restaurant.id,
+                    valid_days: Number(fd.get("valid_days") ?? 7),
+                    max_uses: Number(fd.get("max_uses") ?? 1),
+                  },
+                });
+                setLastLink(`${window.location.origin}/join?token=${created.token}`);
+                toast.success("Invite link created — copy it now, it is shown once");
+                await refresh();
+              } catch (err) {
+                toast.error(err instanceof Error ? err.message : "Could not create link");
+              } finally {
+                setBusy(false);
+              }
+            })();
+          }}
+        >
+          <label className="text-xs">
+            Expires in
+            <select
+              name="valid_days"
+              defaultValue="7"
+              className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm"
+            >
+              <option value="1">1 day</option>
+              <option value="3">3 days</option>
+              <option value="7">7 days</option>
+              <option value="30">30 days</option>
+            </select>
+          </label>
+          <label className="text-xs">
+            Max waiters
+            <select
+              name="max_uses"
+              defaultValue="1"
+              className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm"
+            >
+              <option value="1">1 waiter</option>
+              <option value="3">3 waiters</option>
+              <option value="5">5 waiters</option>
+              <option value="10">10 waiters</option>
+            </select>
+          </label>
+          <Button disabled={busy}>
+            <Link2 /> Create invite link
+          </Button>
+        </form>
+        {lastLink && (
+          <div className="mt-4 grid gap-2 rounded-lg border border-border p-3">
+            <input
+              readOnly
+              value={lastLink}
+              aria-label="New waiter invite link"
+              onFocus={(e) => e.currentTarget.select()}
+              className="w-full rounded-md border border-border bg-background p-2 text-sm"
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                onClick={() => {
+                  void navigator.clipboard
+                    .writeText(lastLink)
+                    .then(() => toast.success("Invite link copied"))
+                    .catch(() => toast.error("Copy failed — select the link and copy it"));
+                }}
+              >
+                Copy link
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const text = `Join ${data.restaurant.name} on StampFlow as a waiter: ${lastLink}`;
+                  if (navigator.share) {
+                    void navigator
+                      .share({ title: "StampFlow waiter invite", text })
+                      .catch(() => {});
+                  } else {
+                    void navigator.clipboard
+                      .writeText(text)
+                      .then(() => toast.success("Invite message copied"))
+                      .catch(() => toast.error("Copy failed — select the link and copy it"));
+                  }
+                }}
+              >
+                <Share2 /> Share
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setLastLink("")}>
+                Hide
+              </Button>
+            </div>
+          </div>
+        )}
+        <h3 className="mt-5 text-sm font-semibold">Invite links</h3>
+        {!data.inviteLinks.length && (
+          <p className="mt-2 text-sm text-muted-foreground">No invite links yet.</p>
+        )}
+        <div className="mt-3 grid gap-2">
+          {data.inviteLinks.map((link) => {
+            const status = inviteLinkStatus(link, Date.now());
+            return (
+              <div
+                key={link.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm"
+              >
+                <span>
+                  Created {new Date(link.created_at).toLocaleString()}{" "}
+                  <small className="text-muted-foreground">
+                    · {status} · used {link.use_count}/{link.max_uses} · expires{" "}
+                    {new Date(link.expires_at).toLocaleString()}
+                  </small>
+                </span>
+                {status === "active" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => {
+                      if (window.confirm("Revoke this invite link? It will stop working."))
+                        void run(
+                          () => revokeLink({ data: { id: link.id } }),
+                          "Invite link revoked",
+                        );
+                    }}
+                  >
+                    Revoke
+                  </Button>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </section>
       <section className="panel p-5">
         <h2 className="text-sm font-semibold">Waiters</h2>

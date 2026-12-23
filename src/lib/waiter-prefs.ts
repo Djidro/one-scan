@@ -6,8 +6,13 @@ export const WAITER_LABELS: Record<string, { en: string; ar: string }> = {
   shifts: { en: "Shifts", ar: "الورديات" },
   menu: { en: "Menu Management", ar: "القائمة" },
   orders: { en: "Orders", ar: "الطلبات" },
+  receipts: { en: "Receipts", ar: "الإيصالات" },
+  reports: { en: "Reports", ar: "التقارير" },
   settings: { en: "Settings", ar: "الإعدادات" },
-  settingsSubtitle: { en: "Language, theme, sound and your shift.", ar: "اللغة والمظهر والصوت وورديتك." },
+  settingsSubtitle: {
+    en: "Language, theme, sound and your shift.",
+    ar: "اللغة والمظهر والصوت وورديتك.",
+  },
   workspace: { en: "WORKSPACE", ar: "مساحة العمل" },
   waiter: { en: "Waiter", ar: "نادل" },
   waiterWorkspace: { en: "Waiter workspace", ar: "مساحة النادل" },
@@ -47,7 +52,7 @@ export function applyWaiterPrefs(lang: WaiterLang, theme: WaiterTheme) {
   if (typeof document === "undefined") return;
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
-  document.documentElement.dataset['theme'] = theme;
+  document.documentElement.dataset["theme"] = theme;
 }
 export function saveWaiterPrefs(lang: WaiterLang, theme: WaiterTheme) {
   localStorage.setItem("stampflow-waiter-lang", lang);

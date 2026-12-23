@@ -25,3 +25,95 @@ export const removeWaiter=createServerFn({method:'POST'}).middleware([requireSup
 export const openShift=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).validator((v:unknown)=>z.object({restaurant_id:z.string().uuid(),opening_cash:z.coerce.number().min(0).max(1000000)}).parse(v)).handler(async({context,data})=>{const {data:sid,error}=await context.supabase.rpc('open_shift',{rid:data.restaurant_id,opening:data.opening_cash});if(error)throw new Error(error.message);return sid;});
 export const closeShift=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).validator((v:unknown)=>z.object({shift_id:z.string().uuid(),closing_cash:z.coerce.number().min(0).max(1000000),notes:z.string().max(1000).default('')}).parse(v)).handler(async({context,data})=>{const {error}=await context.supabase.rpc('close_shift',{sid:data.shift_id,closing:data.closing_cash,shift_notes:data.notes});if(error)throw new Error(error.message);return true;});
 export const placePosSale=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).validator((v:unknown)=>z.object({restaurant_id:z.string().uuid(),shift_id:z.string().uuid(),cart:z.array(z.object({id:z.string().uuid(),quantity:z.number().int().min(1).max(20)})).min(1).max(50),table_label:z.string().trim().max(40).default(''),customer_name:z.string().trim().max(100).default(''),payment_method:z.enum(['cash','card'])}).parse(v)).handler(async({context,data})=>{const {data:number,error}=await context.supabase.rpc('place_pos_order',{rid:data.restaurant_id,cart:data.cart,table_label:data.table_label,customer_label:data.customer_name,payment:data.payment_method,sid:data.shift_id});if(error)throw new Error(error.message);return number;});
+
+// --- Batch 2: refunds + waiter invite links ---
+
+/** SHA-256 hex. Only this hash is stored; the plain token never is. */
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+const inviteTokenSchema = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9_-]{32,128}$/, "This invite link is not valid");
+
+/** Direct refund by owner or waiter (no owner approval). RPC enforces
+ * member-only, completed order, remaining cap, reason and shift cash. */
+export const refundOrder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((v: unknown) =>
+    z
+      .object({
+        order_id: z.string().uuid(),
+        amount: z.coerce.number().positive().max(1000000),
+        reason: z.string().trim().min(3).max(500),
+        payment_method: z.enum(["cash", "card"]),
+      })
+      .parse(v),
+  )
+  .handler(async ({ context, data }) => {
+    const { data: refundId, error } = await context.supabase.rpc("refund_order", {
+      oid: data.order_id,
+      refund_amount: data.amount,
+      refund_reason: data.reason,
+      refund_payment: data.payment_method,
+    });
+    if (error) throw new Error(error.message);
+    return refundId;
+  });
+
+/** Owner creates a waiter invite link. Returns the plain token ONCE;
+ * only its SHA-256 hash reaches the database. */
+export const createInviteLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((v: unknown) =>
+    z
+      .object({
+        restaurant_id: z.string().uuid(),
+        valid_days: z.coerce.number().int().min(1).max(30).default(7),
+        max_uses: z.coerce.number().int().min(1).max(50).default(1),
+      })
+      .parse(v),
+  )
+  .handler(async ({ context, data }) => {
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    const token = btoa(String.fromCharCode(...bytes))
+      .replaceAll("+", "-")
+      .replaceAll("/", "_")
+      .replaceAll("=", "");
+    const { data: linkId, error } = await context.supabase.rpc("create_staff_invite_link", {
+      rid: data.restaurant_id,
+      invite_token_hash: await sha256Hex(token),
+      valid_days: data.valid_days,
+      invite_max_uses: data.max_uses,
+    });
+    if (error) throw new Error(error.message);
+    return { id: linkId, token };
+  });
+
+export const revokeInviteLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((v: unknown) => idSchema.parse(v))
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase.rpc("revoke_staff_invite_link", {
+      link_id: data.id,
+    });
+    if (error) throw new Error(error.message);
+    return true;
+  });
+
+/** Signed-in waiter redeems an invite link; joins that one cafe only. */
+export const redeemInviteLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((v: unknown) => z.object({ token: inviteTokenSchema }).parse(v))
+  .handler(async ({ context, data }) => {
+    const { data: rows, error } = await context.supabase.rpc("redeem_staff_invite_link", {
+      invite_token_hash: await sha256Hex(data.token),
+    });
+    if (error) throw new Error(error.message);
+    const row = rows?.[0];
+    if (!row) throw new Error("This invite link is not valid");
+    return row;
+  });

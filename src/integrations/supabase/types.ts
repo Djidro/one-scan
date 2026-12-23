@@ -600,6 +600,65 @@ export type Database = {
           },
         ]
       }
+      refunds: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string | null
+          id: string
+          order_id: string
+          payment_method: string
+          reason: string
+          restaurant_id: string
+          shift_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          order_id: string
+          payment_method: string
+          reason: string
+          restaurant_id: string
+          shift_id?: string | null
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          order_id?: string
+          payment_method?: string
+          reason?: string
+          restaurant_id?: string
+          shift_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "refunds_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "refunds_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "refunds_shift_id_fkey"
+            columns: ["shift_id"]
+            isOneToOne: false
+            referencedRelation: "shifts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       referral_conversions: {
         Row: {
           created_at: string
@@ -889,6 +948,57 @@ export type Database = {
           },
         ]
       }
+      staff_invite_links: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          id: string
+          last_used_at: string | null
+          max_uses: number
+          restaurant_id: string
+          revoked_at: string | null
+          role: string
+          token_hash: string
+          use_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          expires_at: string
+          id?: string
+          last_used_at?: string | null
+          max_uses?: number
+          restaurant_id: string
+          revoked_at?: string | null
+          role?: string
+          token_hash: string
+          use_count?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          last_used_at?: string | null
+          max_uses?: number
+          restaurant_id?: string
+          revoked_at?: string | null
+          role?: string
+          token_hash?: string
+          use_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_invite_links_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rewards: {
         Row: {
           code: string
@@ -1049,6 +1159,29 @@ export type Database = {
           sid: string
         }
         Returns: number
+      }
+      refund_order: {
+        Args: {
+          oid: string
+          refund_amount: number
+          refund_reason: string
+          refund_payment: string
+        }
+        Returns: string
+      }
+      create_staff_invite_link: {
+        Args: {
+          rid: string
+          invite_token_hash: string
+          valid_days?: number
+          invite_max_uses?: number
+        }
+        Returns: string
+      }
+      revoke_staff_invite_link: { Args: { link_id: string }; Returns: undefined }
+      redeem_staff_invite_link: {
+        Args: { invite_token_hash: string }
+        Returns: { restaurant_id: string; restaurant_name: string }[]
       }
       apply_order_reward: {
         Args: { oid: string; reward_code: string }

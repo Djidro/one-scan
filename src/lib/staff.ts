@@ -3,7 +3,15 @@ import type { Section } from "./management";
 export type WorkspaceRole = "owner" | "waiter";
 
 /** Sections a waiter may open. Everything else is owner-only. */
-export const WAITER_SECTIONS: Section[] = ["sales", "orders", "menu", "shifts", "settings"];
+export const WAITER_SECTIONS: Section[] = [
+  "sales",
+  "orders",
+  "menu",
+  "shifts",
+  "receipts",
+  "reports",
+  "settings",
+];
 
 export function canAccessSection(role: WorkspaceRole, section: Section): boolean {
   return role === "owner" || WAITER_SECTIONS.includes(section);
@@ -20,11 +28,20 @@ export type ShiftOrder = {
   payment_method?: string | null;
 };
 
+export type ShiftRefund = {
+  shift_id?: string | null;
+  amount: number;
+  payment_method?: string | null;
+};
+
 export type ShiftSummary = {
   orderCount: number;
   totalSales: number;
   cashSales: number;
   cardSales: number;
+  totalRefunds: number;
+  cashRefunds: number;
+  cardRefunds: number;
   expectedCash: number;
 };
 
@@ -33,6 +50,7 @@ export function shiftSummary(
   orders: ShiftOrder[],
   shiftId: string,
   openingCash: number,
+  refunds: ShiftRefund[] = [],
 ): ShiftSummary {
   const mine = orders.filter((o) => o.shift_id === shiftId && o.status === "Completed");
   const round3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -43,12 +61,23 @@ export function shiftSummary(
     mine.filter((o) => o.payment_method === "card").reduce((n, o) => n + Number(o.total), 0),
   );
   const totalSales = round3(mine.reduce((n, o) => n + Number(o.total), 0));
+  const myRefunds = refunds.filter((r) => r.shift_id === shiftId);
+  const cashRefunds = round3(
+    myRefunds.filter((r) => r.payment_method === "cash").reduce((n, r) => n + Number(r.amount), 0),
+  );
+  const cardRefunds = round3(
+    myRefunds.filter((r) => r.payment_method === "card").reduce((n, r) => n + Number(r.amount), 0),
+  );
   return {
     orderCount: mine.length,
     totalSales,
     cashSales,
     cardSales,
-    expectedCash: round3(openingCash + cashSales),
+    totalRefunds: round3(cashRefunds + cardRefunds),
+    cashRefunds,
+    cardRefunds,
+    // Cash refunds paid from this drawer reduce expected cash at close.
+    expectedCash: round3(openingCash + cashSales - cashRefunds),
   };
 }
 
