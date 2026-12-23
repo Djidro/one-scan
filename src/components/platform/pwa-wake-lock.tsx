@@ -2,7 +2,10 @@ import { useEffect } from "react";
 export function PwaWakeLock() {
   useEffect(() => {
     if ("serviceWorker" in navigator && location.protocol === "https:")
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+      navigator.serviceWorker
+        .register("/sw.js", { updateViaCache: "none" })
+        .then((reg) => reg.update())
+        .catch(() => {});
     let lock: WakeLockSentinel | null = null;
     let stopped = false;
     const acquire = async () => {

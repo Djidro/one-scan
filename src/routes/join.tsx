@@ -4,7 +4,7 @@ import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
-import { Brand } from "@/components/platform/shell";
+import { Brand } from "@/components/platform/brand";
 import { useSession } from "@/components/platform/session";
 import { redeemWaiterPinLink } from "@/lib/waiter.functions";
 import { isValidWaiterPin } from "@/lib/waiter-device";

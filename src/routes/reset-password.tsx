@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Brand } from '@/components/platform/shell';
+import { Brand } from '@/components/platform/brand';
 import { supabase } from '@/integrations/supabase/client';
 import { pageHead } from '@/lib/loyalty';
 export const Route=createFileRoute('/reset-password')({head:()=>pageHead('Reset password','Set a new secure password for your StampFlow account.'),component:Reset});
