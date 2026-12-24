@@ -8,7 +8,7 @@ import { useSession } from "@/components/platform/session";
 import { supabase } from "@/integrations/supabase/client";
 import { pageHead } from "@/lib/loyalty";
 import { notifyNewSignup } from "@/lib/telegram.functions";
-import { RESEND_COOLDOWN_SECONDS, confirmErrorMessage, loginErrorMessage, safeNextPath } from "@/lib/auth-flow";
+import { PENDING_CONFIRM_EMAIL_KEY, RESEND_COOLDOWN_SECONDS, confirmErrorMessage, loginErrorMessage, safeNextPath } from "@/lib/auth-flow";
 
 export const Route = createFileRoute("/auth")({
   head: () => pageHead("Sign in","Sign in to StampFlow with email or Google.",{path:'/auth',noindex:true}),
@@ -24,7 +24,7 @@ type Mode = "login" | "signup" | "forgot";
 function Auth() {
   const { next, mode: initialMode } = Route.useSearch();
   const navigate = useNavigate();
-  const { user, setDemoMode } = useSession();
+  const { user } = useSession();
   const [mode, setMode] = useState<Mode>(initialMode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -148,13 +148,14 @@ function Auth() {
           goNext(); // confirmation already satisfied
         } else {
           setPendingEmail(email);
+          localStorage.setItem(PENDING_CONFIRM_EMAIL_KEY, email);
           setCooldown(RESEND_COOLDOWN_SECONDS);
           setMessage("Account created. We sent a confirmation link to " + email + ". Open it on any device to finish, then sign in.");
         }
       } else {
         const { error: e } = await supabase.auth.signInWithPassword({ email, password });
         if (e) {
-          if ((e.message ?? "").toLowerCase().includes("not confirmed")) setPendingEmail(email);
+          if ((e.message ?? "").toLowerCase().includes("not confirmed")) { setPendingEmail(email); localStorage.setItem(PENDING_CONFIRM_EMAIL_KEY, email); }
           throw new Error(loginErrorMessage(e.message));
         }
         goNext();
@@ -228,10 +229,6 @@ function Auth() {
             {mode === "signup" ? "Sign in" : "Create account"}
           </Button>
         </p>
-        {!customerFlow && !next.startsWith("/join") && (<>
-          <Button variant="outline" className="mt-3 w-full" onClick={() => { setDemoMode(true); void navigate({ to: "/" }); }}>Try demo</Button>
-          <p className="mt-2 text-center text-[11px] text-muted-foreground">Demo uses sample data only. Sign in to see your real restaurant.</p>
-        </>)}
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { confirmErrorMessage, isVerifiedUser, loginErrorMessage, safeNextPath } from "@/lib/auth-flow";
+import { confirmErrorMessage, isVerifiedUser, loginErrorMessage, parseConfirmParams, safeNextPath } from "@/lib/auth-flow";
 
 const read = (f: string) => readFileSync(f, "utf8");
 
@@ -15,8 +15,8 @@ describe("email + Google auth with confirmation", () => {
   it("confirm page: token_hash verifyOtp email + PKCE exchange, resend, errors", () => {
     expect(existsSync("src/routes/auth_.confirm.tsx")).toBe(true);
     const c = read("src/routes/auth_.confirm.tsx");
-    for (const s of ['verifyOtp({ type: "email", token_hash: tokenHash })',
-      "exchangeCodeForSession(code)","already confirmed","Resend confirmation email","Email confirmed"])
+    for (const s of ["verifyOtp({ type: p.otpType, token_hash: p.tokenHash })",
+      "exchangeCodeForSession(p.code)","setSession","accessToken","already confirmed","Resend confirmation email","Email confirmed","PENDING_CONFIRM_EMAIL_KEY"])
       expect(c).toContain(s);
     const r = read("src/routes/reset-password.tsx");
     expect(r).toContain('verifyOtp({ type: "recovery", token_hash: tokenHash })');
@@ -55,5 +55,25 @@ describe("email + Google auth with confirmation", () => {
     expect(loginErrorMessage("Email not confirmed")).toContain("confirm your email");
     expect(safeNextPath("//evil.com")).toBe("/");
     expect(safeNextPath("/manage/orders")).toBe("/manage/orders");
+  });
+});
+
+describe("confirmation link shapes + demo placement", () => {
+  it("parses token_hash, code and implicit hash session links", () => {
+    expect(parseConfirmParams("?token_hash=abc&type=email&next=/manage/settings", ""))
+      .toMatchObject({ tokenHash: "abc", otpType: "email", next: "/manage/settings" });
+    expect(parseConfirmParams("?code=xyz", "")).toMatchObject({ code: "xyz" });
+    expect(parseConfirmParams("", "#access_token=a&refresh_token=r&type=signup"))
+      .toMatchObject({ accessToken: "a", refreshToken: "r" });
+    expect(parseConfirmParams("?next=https://evil.example", "").next).toBe("/");
+  });
+  it("demo only on homepage, not sign-in page", () => {
+    expect(read("src/routes/auth.tsx")).not.toContain("Try demo");
+    expect(read("src/components/platform/shell.tsx")).toContain("Landing onDemo");
+  });
+  it("unconfirmed cleanup migration is guarded", () => {
+    const m = read("supabase/migrations/20261224233000_cleanup_unconfirmed_signups.sql");
+    for (const s of ["email_confirmed_at IS NULL", "30 days", "owner_id = u.id", "pg_cron"])
+      expect(m).toContain(s);
   });
 });
