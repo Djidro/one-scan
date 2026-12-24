@@ -51,7 +51,7 @@ describe("one alert for signup, cafe soon after suppressed", () => {
     expect(auth).toContain("auth-oauth-started");
     expect(auth).toContain("notifyNewSignup");
     // Server re-verifies just-created account + once-per-user claim.
-    expect(fns).toContain("isNewlyCreatedAccount(data.user.created_at)");
+    expect(fns).toContain("isNewlyCreatedAccount(data.user.created_at, Date.now(), data.user.email_confirmed_at)");
     expect(fns).toContain("signup:${context.userId}");
     expect(platform).toContain("claimAndNotifyTelegram");
     expect(platform).toContain("cafe:${r.id}");

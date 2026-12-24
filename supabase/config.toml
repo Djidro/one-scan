@@ -23,16 +23,16 @@ file_size_limit = "5MiB"
 enabled = true
 site_url = "http://localhost:3000"
 # Google OAuth returns to /auth on each origin (also set in the hosted dashboard).
-additional_redirect_urls = ["https://stampflow.net/auth", "https://www.stampflow.net/auth", "https://one-scan-nu.vercel.app/auth", "http://localhost:3000/auth", "http://localhost:5173/auth"]
+additional_redirect_urls = ["https://stampflow.net/auth", "https://stampflow.net/auth/confirm", "https://stampflow.net/reset-password", "https://www.stampflow.net/auth", "https://www.stampflow.net/auth/confirm", "https://www.stampflow.net/reset-password", "https://one-scan-nu.vercel.app/auth", "https://one-scan-nu.vercel.app/auth/confirm", "https://one-scan-nu.vercel.app/reset-password", "http://localhost:3000/auth", "http://localhost:3000/auth/confirm", "http://localhost:3000/reset-password", "http://localhost:5173/auth", "http://localhost:5173/auth/confirm", "http://localhost:5173/reset-password"]
 jwt_expiry = 3600
 enable_refresh_token_rotation = true
 enable_signup = true
 minimum_password_length = 8
 
 [auth.email]
-enable_signup = false
+enable_signup = true
 double_confirm_changes = true
-enable_confirmations = false
+enable_confirmations = true
 
 [auth.external.google]
 enabled = true

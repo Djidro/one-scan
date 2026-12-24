@@ -13,7 +13,7 @@ export const notifyNewSignup = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase.auth.getUser();
     if (error || !data.user || data.user.id !== context.userId) return "already" as const;
-    if (!isNewlyCreatedAccount(data.user.created_at)) return "already" as const;
+    if (!isNewlyCreatedAccount(data.user.created_at, Date.now(), data.user.email_confirmed_at)) return "already" as const;
     const email = data.user.email ?? "unknown";
     return claimAndNotifyTelegram(
       context.supabase as unknown as TelegramClaimDb,

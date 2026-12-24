@@ -72,7 +72,12 @@ function createSupabaseClient() {
       fetch: createSupabaseFetch(SUPABASE_PUBLISHABLE_KEY),
     },
     auth: {
-      // Default storage: localStorage in the browser, in-memory on the server.
+      // PKCE everywhere (Google, email confirmation, password reset).
+      // detectSessionInUrl off: /auth, /auth/confirm and /reset-password
+      // exchange the code / verify token_hash themselves, exactly once,
+      // so confirmation never races a background auto-exchange.
+      flowType: 'pkce',
+      detectSessionInUrl: false,
       persistSession: true,
       autoRefreshToken: true,
     },

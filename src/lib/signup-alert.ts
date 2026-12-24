@@ -5,10 +5,16 @@ export const NEW_ACCOUNT_WINDOW_MS = 10 * 60 * 1000;
 export function isNewlyCreatedAccount(
   createdAt: string | null | undefined,
   now: number = Date.now(),
+  confirmedAt?: string | null,
 ): boolean {
-  if (!createdAt) return false;
-  const created = Date.parse(createdAt);
-  if (Number.isNaN(created)) return false;
-  const age = now - created;
-  return age >= -60_000 && age <= NEW_ACCOUNT_WINDOW_MS;
+  // Email accounts may confirm a while after creation; a just-confirmed
+  // account is still a new signup. DB claim keeps it once per user ID.
+  for (const value of [createdAt, confirmedAt]) {
+    if (!value) continue;
+    const t = Date.parse(value);
+    if (Number.isNaN(t)) continue;
+    const age = now - t;
+    if (age >= -60_000 && age <= NEW_ACCOUNT_WINDOW_MS) return true;
+  }
+  return false;
 }

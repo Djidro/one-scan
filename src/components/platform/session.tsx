@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getWorkspace, type Workspace } from "@/lib/platform.functions";
 import { getWaiterWorkspace } from "@/lib/waiter.functions";
 import { withTimeout, withTimeoutFallback } from "@/lib/timeout";
+import { isVerifiedUser } from "@/lib/auth-flow";
 import {
   clearWaiterDevice,
   loadWaiterDevice,
@@ -62,14 +63,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "INITIAL_SESSION") {
-        if (session?.user) setUser(session.user);
+        if (session?.user && isVerifiedUser(session.user)) setUser(session.user);
         setReady(true);
         return;
       }
       if (!["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED"].includes(event)) return;
-      setUser(session?.user ?? null);
+      setUser(session?.user && isVerifiedUser(session.user) ? session.user : null);
       setReady(true);
-      if (session?.user) {
+      if (session?.user && isVerifiedUser(session.user)) {
         setDemoModeState(false);
         sessionStorage.removeItem("one-scan-demo");
       }
@@ -84,13 +85,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     void withTimeoutFallback(supabase.auth.getSession(), 3000, null)
       .then((result) => {
         if (!mounted) return;
-        if (result?.data.session?.user) setUser(result.data.session.user);
+        if (result?.data.session?.user && isVerifiedUser(result.data.session.user)) setUser(result.data.session.user);
         setReady(true);
       })
       .catch(() => {});
     void withTimeoutFallback(supabase.auth.getUser(), 8000, null)
       .then((result) => {
-        if (mounted && result?.data.user) setUser(result.data.user);
+        if (mounted && result?.data.user && isVerifiedUser(result.data.user)) setUser(result.data.user);
       })
       .catch(() => {});
     return () => {
