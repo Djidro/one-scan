@@ -59,8 +59,11 @@ describe("delete restaurant + shift closed + back button", () => {
 describe("migration live-DB guards", () => {
   it("optional tables guarded, admin_notifications adapted", () => {
     expect(migration).toContain("to_regclass('public.' || t)");
-    expect(migration).toContain("'notifications','shift_assignments','account_deletion_log'");
-    expect(migration).toContain("CREATE TABLE IF NOT EXISTS public.admin_notifications");
+    expect(migration).toContain(
+      "'notifications','shift_assignments','account_deletion_log','user_deletion_log'",
+    );
+    expect(migration).toContain("to_regclass('public.admin_notifications')");
+    expect(migration).toContain("CREATE TABLE public.admin_notifications");
     expect(migration).toContain("ADD COLUMN IF NOT EXISTS telegram_sent_at");
     expect(migration).toContain("UPDATE public.admin_notifications SET restaurant_id = NULL");
     expect(migration).toContain("to_regclass('public.shifts')");
@@ -68,5 +71,16 @@ describe("migration live-DB guards", () => {
     expect(migration).not.toContain("DELETE FROM public.notifications");
     expect(migration).not.toContain("DELETE FROM public.shift_assignments WHERE restaurant_id");
     expect(migration).not.toContain("public.account_deletion_log WHERE");
+    expect(migration).not.toContain("DELETE FROM public.user_deletion_log");
+    expect(migration).not.toContain("public.user_deletion_log WHERE");
+    // every core/optional reference is guarded, re-run is idempotent
+    expect(migration).toContain("to_regclass('public.orders')");
+    expect(migration).toContain("to_regclass('public.restaurants')");
+    expect(migration).toContain("to_regclass('storage.objects')");
+    expect(migration).toContain("to_regprocedure('auth.uid()')");
+    expect(migration).toContain("to_regprocedure('public.is_restaurant_member(uuid)')");
+    expect(migration).toContain("to_regprocedure('public.waiter_device_staff(text)')");
+    expect(migration).not.toContain("DECLARE o public.orders");
+    expect(migration).not.toContain("DECLARE r public.restaurants");
   });
 });
