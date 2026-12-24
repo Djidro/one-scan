@@ -22,7 +22,7 @@ describe("telegram alerts", () => {
   });
   it("hooks wired, secrets server-only", () => {
     for (const file of ["src/lib/support.functions.ts", "src/lib/telegram.functions.ts"])
-      expect(readFileSync(file, "utf8")).toContain("notifyTelegram");
+      expect(readFileSync(file, "utf8")).toMatch(/notifyTelegram|claimAndNotifyTelegram/);
     const client = readFileSync("src/components/platform/landing.tsx", "utf8") +
       readFileSync("src/components/platform/session.tsx", "utf8");
     expect(client).not.toContain("TELEGRAM_BOT_TOKEN");

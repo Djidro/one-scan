@@ -86,7 +86,7 @@ export function Landing({ onDemo }: { onDemo: () => void }) {
         <p className="landing-sub">
           Manage QR menus, customer orders, waiters and sales from one simple platform.
         </p>
-        <Link to="/auth" search={{ mode: "signup", next: "/manage/settings" }} className="landing-cta">
+        <Link to="/auth" search={{ next: "/manage/settings" }} className="landing-cta">
           Create your café <ArrowRight size={18} />
         </Link>
         <Link to="/auth" search={{ next: "/" }} className="landing-signin">Sign in</Link>

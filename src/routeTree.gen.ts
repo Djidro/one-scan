@@ -12,7 +12,6 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as JoinRouteImport } from './routes/join'
-import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ManageSectionRouteImport } from './routes/manage.$section'
 import { Route as RestaurantSlugRouteImport } from './routes/restaurant.$slug'
 
@@ -31,11 +30,6 @@ const JoinRoute = JoinRouteImport.update({
   path: '/join',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ResetPasswordRoute = ResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ManageSectionRoute = ManageSectionRouteImport.update({
   id: '/manage/$section',
   path: '/manage/$section',
@@ -51,7 +45,6 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/join': typeof JoinRoute
-  '/reset-password': typeof ResetPasswordRoute
   '/manage/$section': typeof ManageSectionRoute
   '/restaurant/$slug': typeof RestaurantSlugRoute
 }
@@ -59,7 +52,6 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/join': typeof JoinRoute
-  '/reset-password': typeof ResetPasswordRoute
   '/manage/$section': typeof ManageSectionRoute
   '/restaurant/$slug': typeof RestaurantSlugRoute
 }
@@ -68,33 +60,19 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/join': typeof JoinRoute
-  '/reset-password': typeof ResetPasswordRoute
   '/manage/$section': typeof ManageSectionRoute
   '/restaurant/$slug': typeof RestaurantSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths:
-    | '/'
-    | '/auth'
-    | '/join'
-    | '/reset-password'
-    | '/manage/$section'
-    | '/restaurant/$slug'
+  fullPaths: '/' | '/auth' | '/join' | '/manage/$section' | '/restaurant/$slug'
   fileRoutesByTo: FileRoutesByTo
-  to:
-    | '/'
-    | '/auth'
-    | '/join'
-    | '/reset-password'
-    | '/manage/$section'
-    | '/restaurant/$slug'
+  to: '/' | '/auth' | '/join' | '/manage/$section' | '/restaurant/$slug'
   id:
     | '__root__'
     | '/'
     | '/auth'
     | '/join'
-    | '/reset-password'
     | '/manage/$section'
     | '/restaurant/$slug'
   fileRoutesById: FileRoutesById
@@ -103,7 +81,6 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRoute
   JoinRoute: typeof JoinRoute
-  ResetPasswordRoute: typeof ResetPasswordRoute
   ManageSectionRoute: typeof ManageSectionRoute
   RestaurantSlugRoute: typeof RestaurantSlugRoute
 }
@@ -131,13 +108,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof JoinRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/reset-password': {
-      id: '/reset-password'
-      path: '/reset-password'
-      fullPath: '/reset-password'
-      preLoaderRoute: typeof ResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/manage/$section': {
       id: '/manage/$section'
       path: '/manage/$section'
@@ -159,7 +129,6 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRoute,
   JoinRoute: JoinRoute,
-  ResetPasswordRoute: ResetPasswordRoute,
   ManageSectionRoute: ManageSectionRoute,
   RestaurantSlugRoute: RestaurantSlugRoute,
 }
