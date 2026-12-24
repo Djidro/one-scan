@@ -1,11 +1,12 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Brand } from "@/components/platform/brand";
 import { useSession } from "@/components/platform/session";
 import { supabase } from "@/integrations/supabase/client";
 import { pageHead } from "@/lib/loyalty";
+import { notifyNewSignup } from "@/lib/telegram.functions";
 
 export const Route = createFileRoute("/auth")({
   head: () => pageHead("Sign in", "Sign in to StampFlow with Google."),
@@ -39,23 +40,31 @@ function Auth() {
     void navigate({ to: saved?.startsWith("/") && !saved.startsWith("//") && !saved.includes("\\") ? saved : next });
   }, [navigate, next]);
 
-  useEffect(() => { if (user) goNext(); }, [user, goNext]);
+  const handledUser = useRef<string | null>(null);
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" && session?.user) goNext();
-    });
-    return () => subscription.unsubscribe();
-  }, [goNext]);
+    if (!user || handledUser.current === user.id) return;
+    handledUser.current = user.id;
+    // Telegram "new signup" alert: only on return from a Google OAuth
+    // round-trip started on this page. A page refresh, session restore
+    // or normal login has no flag and never alerts; the server also
+    // verifies the account was just created and claims once per user.
+    const freshOAuth = sessionStorage.getItem("auth-oauth-started") === "1";
+    sessionStorage.removeItem("auth-oauth-started");
+    if (!freshOAuth) { goNext(); return; }
+    void notifyNewSignup().catch(() => null).finally(goNext);
+  }, [user, goNext]);
 
   async function google() {
     setError(""); setBusy(true);
     sessionStorage.setItem("auth-next", next);
+    sessionStorage.setItem("auth-oauth-started", "1");
     const result = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: window.location.origin + "/auth" },
     });
     if (result.error) {
       sessionStorage.removeItem("auth-next");
+      sessionStorage.removeItem("auth-oauth-started");
       setError(result.error.message);
       setBusy(false);
     }

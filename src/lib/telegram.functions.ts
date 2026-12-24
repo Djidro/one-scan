@@ -1,16 +1,20 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { claimAndNotifyTelegram, type TelegramClaimDb } from "./telegram";
+import { isNewlyCreatedAccount } from "./signup-alert";
 
-// Called by the client after signup and on sign-in. Server verifies the
-// caller; the DB claim (admin_notifications) makes it once-per-user
-// ever, so repeat sign-ins and old/backfilled accounts never re-alert.
-// If a cafe alert already went out within 30 minutes, this is
-// suppressed: signup+cafe in the normal flow = one Telegram message.
+// Called ONLY from the auth page right after a fresh Google OAuth
+// round-trip (never from session/login/refresh handlers). The server
+// re-checks that the account was just created, so an existing user
+// signing in again can never trigger it, and the DB claim
+// (signup:<userId>) makes it once per user ID ever.
 export const notifyNewSignup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const email = (context.claims as { email?: string }).email ?? "unknown";
+    const { data, error } = await context.supabase.auth.getUser();
+    if (error || !data.user || data.user.id !== context.userId) return "already" as const;
+    if (!isNewlyCreatedAccount(data.user.created_at)) return "already" as const;
+    const email = data.user.email ?? "unknown";
     return claimAndNotifyTelegram(
       context.supabase as unknown as TelegramClaimDb,
       `signup:${context.userId}`,

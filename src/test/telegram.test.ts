@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { notifyTelegram, sendTelegram } from "@/lib/telegram";
 import { WHATSAPP_SUPPORT_URL } from "@/lib/support";
+import { isNewlyCreatedAccount } from "@/lib/signup-alert";
 describe("telegram alerts", () => {
   it("no env = no-op, no fetch", async () => {
     const f = vi.fn();
@@ -37,11 +38,20 @@ describe("telegram alerts", () => {
 });
 
 describe("one alert for signup, cafe soon after suppressed", () => {
-  it("signup alert wired once-per-user, cafe uses persistent claim", () => {
+  it("signup alert only on fresh OAuth return, never login/refresh/session", () => {
     const session = readFileSync("src/components/platform/session.tsx", "utf8");
+    const auth = readFileSync("src/routes/auth.tsx", "utf8");
     const platform = readFileSync("src/lib/platform.functions.ts", "utf8");
     const fns = readFileSync("src/lib/telegram.functions.ts", "utf8");
-    expect(session).toContain("notifyNewSignup");
+    // Removed from session/login/onAuthStateChange handling entirely.
+    expect(session).not.toContain("notifyNewSignup");
+    expect(session).not.toContain("telegram");
+    // Only the auth page calls it, gated by the OAuth round-trip flag
+    // set before signInWithOAuth and cleared on return.
+    expect(auth).toContain("auth-oauth-started");
+    expect(auth).toContain("notifyNewSignup");
+    // Server re-verifies just-created account + once-per-user claim.
+    expect(fns).toContain("isNewlyCreatedAccount(data.user.created_at)");
     expect(fns).toContain("signup:${context.userId}");
     expect(platform).toContain("claimAndNotifyTelegram");
     expect(platform).toContain("cafe:${r.id}");
@@ -62,5 +72,17 @@ describe("one alert for signup, cafe soon after suppressed", () => {
     const db2 = { rpc: async (fn: string) => { calls.push(fn); return { data: "claimed", error: null }; } };
     expect(await claimAndNotifyTelegram(db2 as never, "signup:2", "x")).toBe("failed");
     expect(calls).toEqual(["claim_telegram_alert", "release_telegram_alert"]);
+  });
+});
+
+describe("new-account window", () => {
+  const now = Date.parse("2026-12-24T12:00:00Z");
+  it("just-created account alerts, existing login never does", () => {
+    expect(isNewlyCreatedAccount("2026-12-24T11:59:30Z", now)).toBe(true);
+    expect(isNewlyCreatedAccount("2026-12-24T11:50:00Z", now)).toBe(true);
+    expect(isNewlyCreatedAccount("2026-12-24T11:49:59Z", now)).toBe(false);
+    expect(isNewlyCreatedAccount("2026-12-20T12:00:00Z", now)).toBe(false);
+    expect(isNewlyCreatedAccount(null, now)).toBe(false);
+    expect(isNewlyCreatedAccount("not-a-date", now)).toBe(false);
   });
 });
