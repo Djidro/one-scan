@@ -12,7 +12,7 @@ import { withTimeout } from "@/lib/timeout";
 import { pageHead } from "@/lib/loyalty";
 
 export const Route = createFileRoute("/join")({
-  head: () => pageHead("Join cafe", "Join a cafe on StampFlow as a waiter with your PIN."),
+  head: () => pageHead("Join cafe","Join a cafe on StampFlow as a waiter with your PIN.",{path:'/join',noindex:true}),
   validateSearch: z.object({ token: z.string().default("") }),
   component: Join,
 });

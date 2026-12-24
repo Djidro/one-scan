@@ -7,7 +7,7 @@ import { pageHead } from "@/lib/loyalty";
 import { confirmErrorMessage } from "@/lib/auth-flow";
 
 export const Route = createFileRoute("/reset-password")({
-  head: () => pageHead("Reset password", "Set a new secure password for your StampFlow account."),
+  head: () => pageHead("Reset password","Set a new secure password for your StampFlow account.",{path:'/reset-password',noindex:true}),
   component: Reset,
 });
 

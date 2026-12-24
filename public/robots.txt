@@ -1,8 +1,5 @@
+# Private pages carry noindex meta; allow crawling so Google can see and drop them.
 User-agent: *
 Allow: /
-Disallow: /manage/
-Disallow: /auth
-Disallow: /join
-Disallow: /reset-password
 
 Sitemap: https://stampflow.net/sitemap.xml

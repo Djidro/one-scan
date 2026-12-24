@@ -8,7 +8,7 @@ import { notifyNewSignup } from "@/lib/telegram.functions";
 import { RESEND_COOLDOWN_SECONDS, confirmErrorMessage, safeNextPath } from "@/lib/auth-flow";
 
 export const Route = createFileRoute("/auth_/confirm")({
-  head: () => pageHead("Confirm email", "Confirm your StampFlow email address."),
+  head: () => pageHead("Confirm email","Confirm your StampFlow email address.",{path:'/auth/confirm',noindex:true}),
   component: Confirm,
 });
 

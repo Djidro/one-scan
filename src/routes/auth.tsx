@@ -11,7 +11,7 @@ import { notifyNewSignup } from "@/lib/telegram.functions";
 import { RESEND_COOLDOWN_SECONDS, confirmErrorMessage, loginErrorMessage, safeNextPath } from "@/lib/auth-flow";
 
 export const Route = createFileRoute("/auth")({
-  head: () => pageHead("Sign in", "Sign in to StampFlow with email or Google."),
+  head: () => pageHead("Sign in","Sign in to StampFlow with email or Google.",{path:'/auth',noindex:true}),
   validateSearch: z.object({
     next: z.string().refine((v) => v.startsWith("/") && !v.startsWith("//") && !v.includes("\\")).catch("/").default("/"),
     mode: z.enum(["login", "signup", "forgot"]).catch("login").default("login"),

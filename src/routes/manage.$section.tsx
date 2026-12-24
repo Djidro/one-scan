@@ -7,7 +7,7 @@ function isSection(value: string): value is Section { return Object.prototype.ha
 export const Route = createFileRoute('/manage/$section')({
   validateSearch: z.object({ search: z.string().max(200).catch('').default('') }),
   beforeLoad: ({ params }) => { if (!isSection(params.section)) throw notFound(); },
-  head: ({ params }) => pageHead(isSection(params.section) ? sections[params.section] : 'Workspace', `Manage ${params.section.replaceAll('-', ' ')} in your StampFlow restaurant workspace.`),
+  head: ({ params }) => pageHead(isSection(params.section) ? sections[params.section] : 'Workspace', `Manage ${params.section.replaceAll('-', ' ')} in your StampFlow restaurant workspace.`,{path:`/manage/${params.section}`,noindex:true}),
   component: ManagementPage,
 });
 function ManagementPage() {

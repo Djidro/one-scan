@@ -8,7 +8,7 @@ const restaurantQuery=(slug:string)=>queryOptions({queryKey:['public-restaurant'
 export const Route = createFileRoute('/restaurant/$slug')({
   validateSearch:z.object({qr:z.string().uuid().optional().catch(undefined),table:z.union([z.string(),z.number()]).transform(v=>String(v).trim()).pipe(z.string().min(1).max(40)).optional().catch(undefined),ref:z.string().max(20).optional().catch(undefined)}),
   loader:({context,params})=>context.queryClient.ensureQueryData(restaurantQuery(params.slug)),
-  head: ({ loaderData,params }) => pageHead(loaderData?.restaurant?.name??params.slug, `Explore the current menu, welcome rewards and ordering at ${loaderData?.restaurant?.name??params.slug} with StampFlow.`),
+  head: ({ loaderData,params }) => pageHead(loaderData?.restaurant?.name??params.slug, `See the QR menu and order at ${loaderData?.restaurant?.name??params.slug} with StampFlow.`,{path:`/restaurant/${params.slug}`}),
   component: Restaurant,
   errorComponent: RestaurantError,
   pendingComponent: RestaurantPending,
