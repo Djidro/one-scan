@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import { ArrowLeft } from "lucide-react";
 import { Brand } from "@/components/platform/brand";
 import { useSession } from "@/components/platform/session";
 import { supabase } from "@/integrations/supabase/client";
@@ -168,6 +169,9 @@ function Auth() {
   return (
     <div className="auth-page stampflow-gate"><Brand />
       <div className="auth-card stampflow-gate-card">
+        <Button variant="ghost" size="sm" className="mb-3 -ml-2" onClick={() => { if (window.history.length > 1) window.history.back(); else void navigate({ to: next.startsWith("/restaurant/") ? next : "/" }); }}>
+          <ArrowLeft aria-hidden="true" /> Back
+        </Button>
         <h1>{mode === "signup" ? "Create your account" : mode === "forgot" ? "Reset your password" : "Welcome to StampFlow"}</h1>
         <p>{mode === "signup" ? "Use email or Google. We will email a confirmation link." : "Sign in with email or Google."}</p>
         <form className="form-grid" onSubmit={submit}>

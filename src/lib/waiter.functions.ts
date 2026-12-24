@@ -258,13 +258,14 @@ export const waiterUpdateOrder = createServerFn({ method: "POST" })
       .parse(v),
   )
   .handler(async ({ data }) => {
-    await deviceRpc("waiter_update_order_status", {
+    const saved = await deviceRpc<string>("waiter_update_order_status", {
       session_hash: await sha256Hex(data.device_token),
       oid: data.id,
       new_status: data.status,
       cancel_reason: data.cancel_reason ?? "",
     });
-    return true;
+    if (saved !== data.status) throw new Error("Order status was not saved. Try again.");
+    return saved;
   });
 
 export const waiterToggleProduct = createServerFn({ method: "POST" })
