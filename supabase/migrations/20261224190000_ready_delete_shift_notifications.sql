@@ -6,12 +6,90 @@
 -- Status changes now go through RPCs that RETURN the saved status; the
 -- client verifies it and rolls back + shows the error on failure.
 
+-- Live-DB note (2026-12-24 fix): the hosted project has NO
+-- public.notifications, public.shift_assignments or
+-- public.account_deletion_log tables, and admin_notifications may be
+-- absent or missing newer columns. Everything optional below is
+-- guarded with to_regclass()/information_schema checks so this
+-- migration applies cleanly whether or not those tables exist, and
+-- admin_notifications is created/adapted to the shape the app uses.
+
+-- 0) Adapt admin_notifications (create if missing, add missing cols) --
+CREATE TABLE IF NOT EXISTS public.admin_notifications (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  kind text NOT NULL DEFAULT 'signup',
+  title text NOT NULL DEFAULT '',
+  detail text NOT NULL DEFAULT '',
+  actor_user_id uuid,
+  actor_email text NOT NULL DEFAULT '',
+  restaurant_id uuid,
+  restaurant_name text,
+  dedupe_key text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  read_at timestamptz,
+  telegram_sent_at timestamptz,
+  telegram_suppressed_at timestamptz
+);
+ALTER TABLE public.admin_notifications
+  ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'signup',
+  ADD COLUMN IF NOT EXISTS title text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS detail text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS actor_user_id uuid,
+  ADD COLUMN IF NOT EXISTS actor_email text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS restaurant_id uuid,
+  ADD COLUMN IF NOT EXISTS restaurant_name text,
+  ADD COLUMN IF NOT EXISTS dedupe_key text,
+  ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS read_at timestamptz,
+  ADD COLUMN IF NOT EXISTS telegram_sent_at timestamptz,
+  ADD COLUMN IF NOT EXISTS telegram_suppressed_at timestamptz;
+CREATE INDEX IF NOT EXISTS admin_notifications_created_idx
+  ON public.admin_notifications (created_at DESC);
+DO $$ BEGIN
+  CREATE UNIQUE INDEX IF NOT EXISTS admin_notifications_dedupe_key_idx
+    ON public.admin_notifications (dedupe_key) WHERE dedupe_key IS NOT NULL;
+EXCEPTION WHEN unique_violation OR duplicate_table THEN NULL;
+END $$;
+ALTER TABLE public.admin_notifications ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.admin_notifications FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.admin_notifications TO service_role;
+
+-- Columns this migration reads/writes, added only if a live table
+-- predates them (no-op when already present).
+ALTER TABLE public.orders
+  ADD COLUMN IF NOT EXISTS shift_id uuid,
+  ADD COLUMN IF NOT EXISTS prep_minutes integer,
+  ADD COLUMN IF NOT EXISTS accepted_at timestamptz,
+  ADD COLUMN IF NOT EXISTS ready_at timestamptz,
+  ADD COLUMN IF NOT EXISTS completed_at timestamptz,
+  ADD COLUMN IF NOT EXISTS cancel_reason text,
+  ADD COLUMN IF NOT EXISTS cancelled_at timestamptz;
+ALTER TABLE public.restaurants
+  ADD COLUMN IF NOT EXISTS address text,
+  ADD COLUMN IF NOT EXISTS welcome_title text,
+  ADD COLUMN IF NOT EXISTS reward_days integer,
+  ADD COLUMN IF NOT EXISTS review_url text,
+  ADD COLUMN IF NOT EXISTS opening_hours text,
+  ADD COLUMN IF NOT EXISTS phone text,
+  ADD COLUMN IF NOT EXISTS privacy_policy text,
+  ADD COLUMN IF NOT EXISTS terms text,
+  ADD COLUMN IF NOT EXISTS assistant_enabled boolean,
+  ADD COLUMN IF NOT EXISTS referral_minimum numeric,
+  ADD COLUMN IF NOT EXISTS referral_days integer,
+  ADD COLUMN IF NOT EXISTS referral_max integer,
+  ADD COLUMN IF NOT EXISTS language text;
+
 -- 1) Open-shift helper -------------------------------------------------
 CREATE OR REPLACE FUNCTION public.restaurant_shift_open(rid uuid)
-RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-  SELECT EXISTS (SELECT 1 FROM public.shifts s
-                 WHERE s.restaurant_id = rid AND s.status = 'open');
-$$;
+RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_open boolean := false;
+BEGIN
+  IF to_regclass('public.shifts') IS NULL THEN RETURN false; END IF;
+  EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.shifts s
+            WHERE s.restaurant_id = $1 AND s.status = ''open'')'
+    INTO v_open USING rid;
+  RETURN coalesce(v_open, false);
+END $$;
 REVOKE ALL ON FUNCTION public.restaurant_shift_open(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.restaurant_shift_open(uuid) TO anon, authenticated;
 
@@ -54,8 +132,10 @@ BEGIN
     RAISE EXCEPTION 'Shift is closed. Open the shift to accept orders.';
   END IF;
   IF NEW.status = 'Completed' THEN NEW.completed_at = now(); END IF;
-  INSERT INTO public.audit_logs(restaurant_id, actor_id, action, record_id)
-  VALUES (NEW.restaurant_id, auth.uid(), 'Order status: ' || NEW.status, NEW.id);
+  IF to_regclass('public.audit_logs') IS NOT NULL THEN
+    INSERT INTO public.audit_logs(restaurant_id, actor_id, action, record_id)
+    VALUES (NEW.restaurant_id, auth.uid(), 'Order status: ' || NEW.status, NEW.id);
+  END IF;
   RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION public.order_status_guard() FROM PUBLIC, anon, authenticated;
@@ -87,7 +167,7 @@ DROP FUNCTION IF EXISTS public.waiter_update_order_status(text, uuid, text, text
 CREATE FUNCTION public.waiter_update_order_status(session_hash text, oid uuid, new_status text, cancel_reason text DEFAULT '')
 RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 #variable_conflict use_variable
-DECLARE s public.restaurant_staff; o public.orders; v_reason text := trim(coalesce(cancel_reason, '')); v_status text;
+DECLARE s record; o public.orders; v_reason text := trim(coalesce(cancel_reason, '')); v_status text;
 BEGIN
   s := public.waiter_device_staff(session_hash);
   IF new_status NOT IN ('Ready', 'Completed', 'Cancelled') THEN RAISE EXCEPTION 'Not allowed'; END IF;
@@ -133,9 +213,36 @@ BEGIN
   IF trim(coalesce(confirm_name, '')) <> r.name THEN
     RAISE EXCEPTION 'Type the cafe name exactly to delete it';
   END IF;
-  -- Menu images for this cafe.
-  DELETE FROM storage.objects
-   WHERE bucket_id = 'menu-images' AND (storage.foldername(name))[1] = rid::text;
+  -- Menu images for this cafe (guarded: storage schema optional).
+  IF to_regclass('storage.objects') IS NOT NULL THEN
+    DELETE FROM storage.objects
+     WHERE bucket_id = 'menu-images' AND (storage.foldername(name))[1] = rid::text;
+  END IF;
+  -- Platform alerts survive cafe deletion: unlink, keep the record.
+  IF to_regclass('public.admin_notifications') IS NOT NULL THEN
+    UPDATE public.admin_notifications SET restaurant_id = NULL
+     WHERE restaurant_id = rid;
+  END IF;
+  -- Optional tables that do not exist on the live DB today
+  -- (notifications / shift_assignments / account_deletion_log):
+  -- delete this cafe's rows only when the table AND a usable
+  -- restaurant link column actually exist.
+  FOREACH t IN ARRAY ARRAY['notifications','shift_assignments','account_deletion_log'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      IF EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = 'public' AND table_name = t
+                   AND column_name = 'restaurant_id') THEN
+        EXECUTE format('DELETE FROM public.%I WHERE restaurant_id = $1', t) USING rid;
+      ELSIF t = 'shift_assignments'
+        AND to_regclass('public.shifts') IS NOT NULL
+        AND EXISTS (SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = t
+                      AND column_name = 'shift_id') THEN
+        EXECUTE 'DELETE FROM public.shift_assignments WHERE shift_id IN
+                   (SELECT id FROM public.shifts WHERE restaurant_id = $1)' USING rid;
+      END IF;
+    END IF;
+  END LOOP;
   -- Repeated passes so FK order never leaves orphans.
   FOR pass IN 1..12 LOOP
     remaining := 0;
@@ -145,7 +252,7 @@ BEGIN
         ON tb.table_schema = c.table_schema AND tb.table_name = c.table_name
        AND tb.table_type = 'BASE TABLE'
       WHERE c.table_schema = 'public' AND c.column_name = 'restaurant_id'
-        AND c.table_name <> 'restaurants'
+        AND c.table_name NOT IN ('restaurants', 'admin_notifications')
     LOOP
       BEGIN
         EXECUTE format('DELETE FROM public.%I WHERE restaurant_id = $1', t) USING rid;

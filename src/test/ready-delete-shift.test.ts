@@ -55,3 +55,18 @@ describe("delete restaurant + shift closed + back button", () => {
     expect(auth).toContain("window.history.back()");
   });
 });
+
+describe("migration live-DB guards", () => {
+  it("optional tables guarded, admin_notifications adapted", () => {
+    expect(migration).toContain("to_regclass('public.' || t)");
+    expect(migration).toContain("'notifications','shift_assignments','account_deletion_log'");
+    expect(migration).toContain("CREATE TABLE IF NOT EXISTS public.admin_notifications");
+    expect(migration).toContain("ADD COLUMN IF NOT EXISTS telegram_sent_at");
+    expect(migration).toContain("UPDATE public.admin_notifications SET restaurant_id = NULL");
+    expect(migration).toContain("to_regclass('public.shifts')");
+    expect(migration).toContain("to_regclass('public.audit_logs')");
+    expect(migration).not.toContain("DELETE FROM public.notifications");
+    expect(migration).not.toContain("DELETE FROM public.shift_assignments WHERE restaurant_id");
+    expect(migration).not.toContain("public.account_deletion_log WHERE");
+  });
+});
