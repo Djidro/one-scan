@@ -33,3 +33,33 @@ export const demoAudit = [
 ];
 export const demoTrend = [ {day:'Nov 1',new:24,returning:15}, {day:'Nov 4',new:34,returning:20}, {day:'Nov 7',new:27,returning:18}, {day:'Nov 10',new:48,returning:28}, {day:'Nov 13',new:36,returning:22}, {day:'Nov 16',new:55,returning:34}, {day:'Nov 19',new:43,returning:26}, {day:'Nov 22',new:67,returning:39}, {day:'Nov 25',new:51,returning:30}, {day:'Nov 28',new:74,returning:46}, {day:'Nov 30',new:65,returning:42} ];
 export function pageHead(title: string, description: string, opts:{path?:string;noindex?:boolean}={}) { const full=title.includes('StampFlow')?title:`${title} | StampFlow`; const url=`${SITE_URL}${opts.path??'/'}`; return { meta: [{title:full},{name:'description',content:description},{name:'robots',content:opts.noindex?'noindex,nofollow':'index,follow'},{property:'og:site_name',content:'StampFlow'},{property:'og:title',content:full},{property:'og:description',content:description},{property:'og:type',content:'website'},{property:'og:url',content:url},{property:'og:image',content:SEO_IMAGE},{name:'twitter:card',content:'summary_large_image'},{name:'twitter:title',content:full},{name:'twitter:description',content:description},{name:'twitter:image',content:SEO_IMAGE}], links:[{rel:'canonical',href:url}] }; }
+
+export const DEMO_SLUG = 'bella-casa';
+// Static demo menu: Customer view must work even though no bella-casa row
+// exists in the database (all restaurants were deleted 2026-12-23).
+// phone is null so the customer footer never shows a number.
+export function demoPublicRestaurant() {
+  const product = (n:number,name:string,category:string,description:string,price:number,dietary:string[] = []) => ({
+    id:`11111111-1111-4111-8111-${String(n).padStart(12,'0')}`, restaurant_id:DEMO_ID,
+    name, category, description, price, ingredients:[] as string[], allergens:[] as string[],
+    dietary, available:true, image_url:null as string|null, created_at:'2026-12-22T09:00:00Z',
+  });
+  return {
+    restaurant:{ id:DEMO_ID, name:'Bella Casa', slug:DEMO_SLUG, currency:'USD', address:'',
+      welcome_title:'A free appetizer, on us', reward_days:30, review_url:null as string|null,
+      opening_hours:'Daily 8:00 AM – 10:00 PM', phone:null as string|null,
+      privacy_policy:'Demonstration menu. No real orders are placed here.',
+      terms:'Demonstration menu. Sample data only.', assistant_enabled:false,
+      referral_minimum:20, referral_days:30, referral_max:5, language:'en', shift_open:true },
+    products:[
+      product(1,'Margherita Pizza','Mains','Tomato, mozzarella and fresh basil.',14,['Vegetarian']),
+      product(2,'Truffle Tagliatelle','Mains','Handmade pasta, truffle cream and parmesan.',24),
+      product(3,'Burrata & Heirloom Tomato','Starters','Creamy burrata, heirloom tomato and basil oil.',12,['Vegetarian']),
+      product(4,'Spanish Latte','Coffee','Espresso with sweetened condensed milk.',5.5),
+      product(5,'V60 Pour Over','Coffee','Single-origin filter coffee, brewed to order.',6),
+      product(6,'Croissant','Bakery','Buttery, flaky and baked fresh.',4),
+      product(7,'San Pellegrino','Drinks','Sparkling mineral water.',3),
+      product(8,'Tiramisu','Desserts','Espresso-soaked ladyfingers and mascarpone.',8),
+    ],
+  };
+}

@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import type { Database } from '@/integrations/supabase/types';
-import { orderSchema, registrationSchema } from './loyalty';
+import { DEMO_SLUG, demoPublicRestaurant, orderSchema, registrationSchema } from './loyalty';
 import { cleanEnvValue, isSupabaseSecretKey } from '@/integrations/supabase/env';
 import { claimAndNotifyTelegram } from './telegram';
 function anonDb(){
@@ -11,9 +11,9 @@ function anonDb(){
  return {url,key};
 }
 export const getPublicRestaurant = createServerFn({method:'GET'}).validator((v: {slug:string})=>z.object({slug:z.string().min(1).max(100)}).parse(v)).handler(async({data})=>{
- const env=anonDb(); if(!env) return {restaurant:null,products:[]}; const {url,key}=env;
+ const env=anonDb(); if(!env) return data.slug===DEMO_SLUG?demoPublicRestaurant():{restaurant:null,products:[]}; const {url,key}=env;
  const db=createClient<Database>(url,key,{auth:{persistSession:false},global:{fetch:(input,init)=>{const h=new Headers(init?.headers);if(key.startsWith('sb_')&&h.get('Authorization')===`Bearer ${key}`)h.delete('Authorization');h.set('apikey',key);return fetch(input,{...init,headers:h});}}});
- const {data:restaurant,error}=await db.rpc('get_public_restaurant',{restaurant_slug:data.slug}).single(); if(error||!restaurant) return {restaurant:null,products:[]};
+ const {data:restaurant,error}=await db.rpc('get_public_restaurant',{restaurant_slug:data.slug}).single(); if(error||!restaurant) return data.slug===DEMO_SLUG?demoPublicRestaurant():{restaurant:null,products:[]};
  const {data:products,error:menuError}=await db.from('menu_products').select('*').eq('restaurant_id',restaurant.id).eq('available',true).order('created_at');if(menuError)throw new Error(menuError.message); return {restaurant,products:products??[]};
 });
 export const getWorkspace = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).validator((v:{restaurant_id?:string})=>z.object({restaurant_id:z.string().uuid().optional()}).parse(v)).handler(async({context,data})=>{
