@@ -476,3 +476,32 @@ html,body{overflow-x:clip;max-width:100%;}
 @media(max-width:900px){.shift-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.shift-close-form{grid-template-columns:1fr}.shift-close-btn{width:100%}}
 
 .shift-detail{flex-basis:100%;border-top:1px solid rgba(168,85,247,.28);padding-top:16px;margin-top:4px}.shift-detail .shift-stats{margin-top:0}.shift-detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}.shift-detail-grid span{display:grid;gap:4px;font-size:12px;color:var(--muted-foreground)}.shift-detail-grid strong{color:var(--foreground);font-size:13px}.shift-detail-notes{margin-top:14px;font-size:13px}.shift-detail-orders-title{margin:18px 0 10px;font-size:14px;font-weight:600}.shift-order-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;border:1px solid rgba(168,85,247,.22);background:rgba(255,255,255,.03);border-radius:10px;padding:11px 13px;font-size:12px}@media(max-width:900px){.shift-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Receipts design (photo match) */
+.receipts-panel{padding:22px;border-radius:18px;background:linear-gradient(145deg,rgba(124,58,237,.20),rgba(20,14,35,.72) 55%);border:1px solid rgba(168,85,247,.45);box-shadow:0 18px 50px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.06);backdrop-filter:blur(14px)}
+.receipts-search{display:flex;align-items:center;gap:10px;border:1px solid rgba(168,85,247,.35);background:rgba(0,0,0,.28);border-radius:999px;padding:4px 16px}
+.receipts-search svg{width:18px;color:#c4b5fd;flex-shrink:0}
+.receipts-search input{flex:1;min-width:0;background:transparent;border:0;outline:0;padding:11px 0;color:var(--foreground);font-size:14px}
+.receipt-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px 16px;border-radius:14px;border:1px solid rgba(168,85,247,.28);background:rgba(255,255,255,.035);color:var(--foreground);font-size:14px;cursor:pointer;transition:border-color .15s,background .15s}
+.receipt-row:hover{border-color:rgba(168,85,247,.6)}
+.receipt-row.selected{border-color:#a855f7;background:rgba(139,92,246,.16);box-shadow:0 0 0 1px #a855f7,0 8px 28px rgba(147,51,234,.25)}
+.receipt-row-icon{width:36px;height:36px;flex-shrink:0;border-radius:10px;display:grid;place-items:center;background:rgba(139,92,246,.28);color:#c4b5fd;border:1px solid rgba(168,85,247,.4)}
+.receipt-row-icon svg{width:18px;height:18px}
+.receipt-row-main{flex:1;min-width:0}
+.receipt-row-main small{color:var(--muted-foreground)}
+.receipt-amount{flex-shrink:0;background:rgba(124,58,237,.45);border:1px solid rgba(168,85,247,.55);color:#ede9fe;font-weight:700;font-size:13px;padding:6px 14px;border-radius:999px;white-space:nowrap}
+.receipt-chevron{width:18px;color:#c4b5fd;flex-shrink:0}
+.receipt-detail-title{display:flex;align-items:center;gap:12px;font-size:18px;font-weight:750}
+.receipt-action-btn{border-radius:10px;border-color:rgba(168,85,247,.45)!important;background:rgba(0,0,0,.25)!important}
+.receipt-items{margin-top:16px;display:grid;gap:4px;font-size:14px}
+.receipt-items p{display:flex;justify-content:space-between;gap:12px;padding:9px 4px;border-bottom:1px solid rgba(168,85,247,.18)}
+.receipt-total{margin-top:6px;padding:13px 16px!important;border:1px solid rgba(168,85,247,.4)!important;border-radius:12px;background:rgba(124,58,237,.22);font-weight:800;font-size:15px}
+.receipt-refund-form{margin-top:20px;display:grid;grid-template-columns:200px 170px 1fr auto;gap:14px;align-items:end}
+.receipt-field-label{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted-foreground);margin-bottom:7px;line-height:1.4}
+.receipt-field-label svg{width:16px;color:#c4b5fd;flex-shrink:0}
+.receipt-input{width:100%;border-radius:11px;border:1px solid rgba(168,85,247,.35);background:rgba(0,0,0,.28);padding:12px;color:var(--foreground);font-size:14px;outline:0}
+.receipt-input:focus{border-color:#a855f7}
+.receipt-refund-btn{background:#9333ea!important;color:#fff!important;border-radius:12px;padding:13px 28px;font-weight:700;box-shadow:0 8px 24px rgba(147,51,234,.4)}
+.receipt-info-note{grid-column:1/-1;display:flex;gap:9px;align-items:center;margin-top:4px;padding:12px 16px;border-radius:12px;border:1px solid rgba(168,85,247,.28);background:rgba(255,255,255,.035);font-size:12.5px;color:var(--muted-foreground)}
+.receipt-info-note svg{width:17px;color:#c4b5fd;flex-shrink:0}
+@media(max-width:900px){.receipt-refund-form{grid-template-columns:1fr}.receipt-refund-btn{width:100%}.receipt-row{flex-wrap:wrap}}

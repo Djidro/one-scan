@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Printer, Search, Share2, Undo2 } from "lucide-react";
+import { ChevronRight, Info, MessageSquare, Printer, ReceiptText, Search, Share2, Undo2, Wallet } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -147,9 +147,9 @@ export function ReceiptsSection() {
   }
 
   return (
-    <div className="grid gap-4">
-      <section className="panel p-5">
-        <label className="pos-search">
+    <div className="grid gap-4 receipts-page">
+      <section className="panel receipts-panel">
+        <label className="pos-search receipts-search">
           <Search aria-hidden="true" />
           <input
             aria-label="Search receipts"
@@ -178,9 +178,10 @@ export function ReceiptsSection() {
                 type="button"
                 onClick={() => setSelectedId(o.id === selectedId ? "" : o.id)}
                 aria-expanded={o.id === selectedId}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3 text-left text-sm"
+                className={`receipt-row${o.id === selectedId ? " selected" : ""}`}
               >
-                <span>
+                <span className="receipt-row-icon"><ReceiptText aria-hidden="true" /></span>
+                <span className="receipt-row-main">
                   <strong>#{o.number}</strong> · {o.table_number}
                   {o.customer_name ? ` · ${o.customer_name}` : ""}{" "}
                   <small className="text-muted-foreground">
@@ -189,7 +190,7 @@ export function ReceiptsSection() {
                     {refunded > 0 ? ` · refunded ${fmt(refunded)}` : ""}
                   </small>
                 </span>
-                <strong>{fmt(Number(o.total))}</strong>
+                <span className="receipt-amount">{fmt(Number(o.total))}</span><ChevronRight aria-hidden="true" className="receipt-chevron" />
               </button>
             );
           })}
@@ -202,16 +203,17 @@ export function ReceiptsSection() {
       </section>
 
       {selected && (
-        <section className="panel p-5" aria-label={`Receipt ${selected.number}`}>
+        <section className="panel receipts-panel receipts-detail" aria-label={`Receipt ${selected.number}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-semibold">
+            <h2 className="receipt-detail-title">
+              <span className="receipt-row-icon"><ReceiptText aria-hidden="true" /></span>
               Receipt #{selected.number} · {data.restaurant.name}
             </h2>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={printReceipt}>
+              <Button variant="outline" size="sm" className="receipt-action-btn" onClick={printReceipt}>
                 <Printer /> Print / reprint
               </Button>
-              <Button variant="outline" size="sm" onClick={() => void shareReceipt()}>
+              <Button variant="outline" size="sm" className="receipt-action-btn" onClick={() => void shareReceipt()}>
                 <Share2 /> Share
               </Button>
             </div>
@@ -222,7 +224,7 @@ export function ReceiptsSection() {
             {selected.customer_name ? ` · ${selected.customer_name}` : ""}
             {selected.payment_method ? ` · paid ${selected.payment_method}` : ""}
           </p>
-          <div className="mt-3 grid gap-1 text-sm">
+          <div className="receipt-items">
             {receiptItems(selected.items).map((item, i) => (
               <p key={i} className="flex justify-between gap-2">
                 <span>
@@ -237,7 +239,7 @@ export function ReceiptsSection() {
                 <span>-{fmt(Number(selected.discount))}</span>
               </p>
             )}
-            <p className="flex justify-between gap-2 border-t border-border pt-2 font-semibold">
+            <p className="receipt-total">
               <span>Total</span>
               <span>{fmt(Number(selected.total))}</span>
             </p>
@@ -276,11 +278,11 @@ export function ReceiptsSection() {
           {remaining > 0 ? (
             <form
               key={`${selected.id}-${remaining}`}
-              className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-[160px_140px_1fr_auto]"
+              className="receipt-refund-form"
               onSubmit={(e) => void submitRefund(e)}
             >
               <label className="text-xs">
-                Refund amount (max {fmt(remaining)})
+                <span className="receipt-field-label"><Wallet aria-hidden="true" /> Refund amount (max {fmt(remaining)})</span>
                 <input
                   name="amount"
                   type="number"
@@ -289,35 +291,35 @@ export function ReceiptsSection() {
                   max={remaining}
                   defaultValue={remaining}
                   required
-                  className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm"
+                  className="receipt-input"
                 />
               </label>
               <label className="text-xs">
-                Refund by
+                <span className="receipt-field-label"><Undo2 aria-hidden="true" /> Refund by</span>
                 <select
                   name="payment_method"
                   defaultValue={selected.payment_method === "card" ? "card" : "cash"}
-                  className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm"
+                  className="receipt-input"
                 >
                   <option value="cash">Cash</option>
                   <option value="card">Card</option>
                 </select>
               </label>
               <label className="text-xs">
-                Reason (required, owner sees it)
+                <span className="receipt-field-label"><MessageSquare aria-hidden="true" /> Reason (required, owner sees it)</span>
                 <input
                   name="reason"
                   required
                   minLength={3}
                   maxLength={500}
                   placeholder="e.g. Wrong drink made"
-                  className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm"
+                  className="receipt-input"
                 />
               </label>
-              <Button className="self-end" variant="outline" disabled={busy}>
+              <Button className="receipt-refund-btn" disabled={busy}>
                 <Undo2 /> {busy ? "Refunding…" : "Refund"}
               </Button>
-              <p className="text-xs text-muted-foreground sm:col-span-4">
+              <p className="receipt-info-note"><Info aria-hidden="true" />
                 Cash refunds come out of your open shift drawer and reduce expected cash at close.
                 No owner approval needed.
               </p>
