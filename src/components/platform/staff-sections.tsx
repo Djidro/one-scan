@@ -7,6 +7,8 @@ import {
   Layers,
   RotateCcw,
   ShoppingBag,
+  ChevronDown,
+  ChevronUp,
   Coffee,
   CreditCard,
   Link2,
@@ -377,6 +379,7 @@ export function ShiftsSection() {
   const deviceClose = useServerFn(waiterCloseShift);
   const deviceOnly = !!waiterDevice && !user;
   const [busy, setBusy] = useState(false);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   if (!data) return <p className="loading-state">Sign in to see shifts.</p>;
   const currency = data.restaurant.currency;
   const myShift = data.shifts.find((s) => s.status === "open" && (deviceOnly ? !!s.staff_id : s.user_id === user?.id));
@@ -499,7 +502,7 @@ export function ShiftsSection() {
           <p className="mt-2 text-sm text-muted-foreground">No shifts yet.</p>
         )}
         <div className="mt-3 grid gap-2">
-          {data.shifts.map((s) => (
+          {data.shifts.map((s) => { const closedSummary = s.status === "closed" ? shiftSummary(data.orders, s.id, Number(s.opening_cash), data.refunds) : null; const shiftOrders = data.orders.filter((o) => o.shift_id === s.id); const variance = s.closing_cash != null && s.expected_total != null ? Math.round((Number(s.closing_cash) - Number(s.expected_total)) * 1000) / 1000 : null; const expanded = expandedId === s.id; return (
             <div
               key={s.id}
               className="shift-row"
@@ -512,6 +515,41 @@ export function ShiftsSection() {
                   ? `${s.order_count} orders · expected ${money(Number(s.expected_total ?? 0), currency)} · counted ${money(Number(s.closing_cash ?? 0), currency)}`
                   : `opening ${money(Number(s.opening_cash), currency)}`}
               </span>
+              {s.status === "closed" && (
+                <Button size="sm" variant="outline" aria-expanded={expanded} onClick={() => setExpandedId(expanded ? null : s.id)}>
+                  {expanded ? <ChevronUp /> : <ChevronDown />} {expanded ? "Hide records" : "View records"}
+                </Button>
+              )}
+              {s.status === "closed" && expanded && closedSummary && (
+                <div className="shift-detail">
+                  <div className="shift-stats">
+                    <Stat label="Orders" value={String(closedSummary.orderCount)} icon={<ShoppingBag />} />
+                    <Stat label="Total sales" value={money(closedSummary.totalSales, currency)} icon={<BarChart3 />} />
+                    <Stat label="Cash sales" value={money(closedSummary.cashSales, currency)} icon={<Coins />} />
+                    <Stat label="Card sales" value={money(closedSummary.cardSales, currency)} icon={<CreditCard />} />
+                    <Stat label="Refunds" value={money(closedSummary.totalRefunds, currency)} icon={<RotateCcw />} />
+                  </div>
+                  <div className="shift-detail-grid">
+                    <span>Opened<strong>{new Date(s.opened_at).toLocaleString()}</strong></span>
+                    <span>Closed<strong>{s.closed_at ? new Date(s.closed_at).toLocaleString() : "—"}</strong></span>
+                    <span>Opening cash<strong>{money(Number(s.opening_cash), currency)}</strong></span>
+                    <span>Expected cash<strong>{money(Number(s.expected_total ?? closedSummary.expectedCash), currency)}</strong></span>
+                    <span>Closing cash counted<strong>{money(Number(s.closing_cash ?? 0), currency)}</strong></span>
+                    <span>Variance<strong>{variance == null ? "—" : `${variance > 0 ? "+" : ""}${money(variance, currency)}`}</strong></span>
+                  </div>
+                  {s.notes && <p className="shift-detail-notes">Notes: {s.notes}</p>}
+                  <h3 className="shift-detail-orders-title">Orders ({shiftOrders.length})</h3>
+                  {!shiftOrders.length && <p className="text-sm text-muted-foreground">No orders recorded on this shift.</p>}
+                  <div className="grid gap-2">
+                    {shiftOrders.map((o) => (
+                      <div key={o.id} className="shift-order-row">
+                        <span>#{o.number} · {new Date(o.created_at).toLocaleString()}{o.table_number ? ` · Table ${o.table_number}` : ""}{o.customer_name ? ` · ${o.customer_name}` : ""}</span>
+                        <span>{o.status}{o.payment_method ? ` · ${o.payment_method}` : ""} · <strong>{money(Number(o.total), currency)}</strong></span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
               {data.role === "owner" && s.status === "open" && s.user_id !== user?.id && (
                 <form
                   className="flex flex-wrap items-end gap-2"
@@ -553,7 +591,7 @@ export function ShiftsSection() {
                 </form>
               )}
             </div>
-          ))}
+          ); })}
         </div>
       </section>
     </div>
