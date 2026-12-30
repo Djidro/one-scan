@@ -37,7 +37,7 @@ import {
 } from "@/lib/waiter.functions";
 import { WAITER_LINK_MINUTES } from "@/lib/waiter-device";
 import { useSession, useWorkspace } from "./session";
-import { enqueueSale, listPending, syncPending, retryDelayMs, type OfflineSale } from "@/lib/offline-queue";
+import { enqueueItem, enqueueSale, listPending, syncPending, retryDelayMs, pendingOpenShift, pendingCloseIds, isNetworkError, type OfflineItem, type OfflineSale } from "@/lib/offline-queue";
 
 function useStaffData() {
   const workspace = useWorkspace();
@@ -85,6 +85,50 @@ export function OfflineStatus({ pending, syncing }: { pending: number; syncing: 
   return <div className={`offline-status ${label.toLowerCase()}`} role="status"><span className="offline-dot" />{label}{pending > 0 ? ` · ${pending} pending to sync` : ""}</div>;
 }
 
+/** Shared offline queue: syncs shift-open -> sales -> shift-close on reconnect. */
+function useOfflineQueue() {
+  const { data, user, waiterDevice, refresh } = useStaffData();
+  const sale = useServerFn(placePosSale);
+  const deviceSale = useServerFn(waiterPlacePosSale);
+  const open = useServerFn(openShift);
+  const close = useServerFn(closeShift);
+  const deviceOpen = useServerFn(waiterOpenShift);
+  const deviceClose = useServerFn(waiterCloseShift);
+  const [pending, setPending] = useState<OfflineItem[]>([]);
+  const [syncing, setSyncing] = useState(false);
+  const actor = user?.id ?? `waiter:${waiterDevice?.restaurantId ?? ""}`;
+  const sendItem = async (i: OfflineItem) => {
+    if (i.kind === "shift-open")
+      return i.device_token
+        ? deviceOpen({ data: { device_token: i.device_token, opening_cash: i.opening_cash, shift_id: i.id, opened_at: new Date(i.created_at).toISOString() } })
+        : open({ data: { restaurant_id: i.restaurant_id, opening_cash: i.opening_cash, shift_id: i.id, opened_at: new Date(i.created_at).toISOString() } });
+    if (i.kind === "shift-close")
+      return i.device_token
+        ? deviceClose({ data: { device_token: i.device_token, shift_id: i.shift_id, closing_cash: i.closing_cash, notes: i.notes, closed_at: new Date(i.created_at).toISOString() } })
+        : close({ data: { shift_id: i.shift_id, closing_cash: i.closing_cash, notes: i.notes, closed_at: new Date(i.created_at).toISOString() } });
+    return i.device_token
+      ? deviceSale({ data: { device_token: i.device_token, shift_id: i.shift_id, cart: i.cart, table_label: i.table_label, customer_name: i.customer_name, payment_method: i.payment_method, request_key: i.id } })
+      : sale({ data: { restaurant_id: i.restaurant_id, shift_id: i.shift_id, cart: i.cart, table_label: i.table_label, customer_name: i.customer_name, payment_method: i.payment_method, request_key: i.id } });
+  };
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const run = async () => {
+      const items = await listPending(); setPending(items);
+      if (!items.length || !navigator.onLine) return;
+      setSyncing(true);
+      const r = await syncPending(sendItem); setSyncing(false);
+      setPending(await listPending());
+      if (r.synced) { toast.success(`${r.synced} offline item${r.synced > 1 ? "s" : ""} synced`); await refresh(); }
+      if (r.remaining) timer = setTimeout(run, retryDelayMs(Math.max(0, ...items.map((x) => x.attempts))));
+    };
+    void run();
+    window.addEventListener("online", run); window.addEventListener("stampflow-offline-queue", run);
+    return () => { clearTimeout(timer); window.removeEventListener("online", run); window.removeEventListener("stampflow-offline-queue", run); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return { pending, syncing, actor, sendItem, setPending };
+}
+
 export function SalesSection() {
   const { data, user, waiterDevice, refresh } = useStaffData();
   const sale = useServerFn(placePosSale);
@@ -98,26 +142,9 @@ export function SalesSection() {
   const [category, setCategory] = useState("All");
   const [cartOpen, setCartOpen] = useState(false);
   const submittingRef = useRef(false);
-  const [pendingCount, setPendingCount] = useState(0);
-  const [syncing, setSyncing] = useState(false);
-  const sendOffline = async (s: OfflineSale) => s.device_token
-    ? deviceSale({ data: { device_token: s.device_token, shift_id: s.shift_id, cart: s.cart, table_label: s.table_label, customer_name: s.customer_name, payment_method: s.payment_method, request_key: s.id } })
-    : sale({ data: { restaurant_id: s.restaurant_id, shift_id: s.shift_id, cart: s.cart, table_label: s.table_label, customer_name: s.customer_name, payment_method: s.payment_method, request_key: s.id } });
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const run = async () => {
-      const pending = await listPending(); setPendingCount(pending.length);
-      if (!pending.length || !navigator.onLine) return;
-      setSyncing(true);
-      const r = await syncPending(sendOffline); setSyncing(false); setPendingCount(r.remaining);
-      if (r.synced) { toast.success(`${r.synced} offline sale${r.synced > 1 ? "s" : ""} synced`); await refresh(); }
-      if (r.remaining) timer = setTimeout(run, retryDelayMs(Math.max(...pending.map((x) => x.attempts))));
-    };
-    void run();
-    window.addEventListener("online", run); window.addEventListener("stampflow-offline-queue", run);
-    return () => { clearTimeout(timer); window.removeEventListener("online", run); window.removeEventListener("stampflow-offline-queue", run); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const { pending, syncing, actor, sendItem } = useOfflineQueue();
+  const pendingCount = pending.length;
+  const sendOffline = sendItem;
   const cafeId = data?.restaurant.id;
   const prevCafeRef = useRef(cafeId);
   useEffect(() => {
@@ -148,7 +175,10 @@ export function SalesSection() {
     }));
   const total = posTotal(lines);
   const count = cartCount(lines);
-  const myShift = data?.shifts.find((s) => s.status === "open" && (waiterDevice && !user ? !!s.staff_id : s.user_id === user?.id));
+  const closedPending = pendingCloseIds(pending);
+  const realShift = data?.shifts.find((s) => s.status === "open" && !closedPending.has(s.id) && (waiterDevice && !user ? !!s.staff_id : s.user_id === user?.id));
+  const localShift = data ? pendingOpenShift(pending, data.restaurant.id, actor) : null;
+  const myShift = realShift ?? (localShift ? { id: localShift.id, opening_cash: localShift.opening_cash, opened_at: new Date(localShift.created_at).toISOString(), status: "open" } : undefined);
   const currency = data?.restaurant.currency ?? "OMR";
 
   useEffect(() => {
@@ -176,17 +206,17 @@ export function SalesSection() {
     setBusy(true);
     try {
       const cart = lines.map((l) => ({ id: l.id, quantity: l.quantity }));
-      const offlineSale: OfflineSale = { id: crypto.randomUUID(), kind: "pos-sale", restaurant_id: data.restaurant.id, shift_id: myShift.id, cart, table_label: table, customer_name: customer, payment_method: payment, total, actor: user?.id ?? `waiter:${waiterDevice?.restaurantId ?? ""}`, ...(waiterDevice && !user ? { device_token: waiterDevice.token } : {}), created_at: Date.now(), attempts: 0 };
+      const offlineSale: OfflineSale = { id: crypto.randomUUID(), kind: "pos-sale", restaurant_id: data.restaurant.id, shift_id: myShift.id, cart, table_label: table, customer_name: customer, payment_method: payment, total, actor, ...(waiterDevice && !user ? { device_token: waiterDevice.token } : {}), created_at: Date.now(), attempts: 0 };
       if (!navigator.onLine) {
-        await enqueueSale(offlineSale); setPendingCount((await listPending()).length);
+        await enqueueSale(offlineSale);
         toast.success(`Saved offline · ${money(total, currency)} · will sync when online`);
       } else {
         try {
           const number = await sendOffline(offlineSale);
           toast.success(`Sale #${number} done · ${money(total, currency)}`);
         } catch (err) {
-          if (err instanceof Error && /fetch|network|offline|failed/i.test(err.message)) {
-            await enqueueSale(offlineSale); setPendingCount((await listPending()).length);
+          if (isNetworkError(err) || localShift) {
+            await enqueueSale(offlineSale);
             toast.success(`Saved offline · ${money(total, currency)} · will sync when online`);
           } else throw err;
         }
@@ -207,6 +237,7 @@ export function SalesSection() {
   return (
     <div className="pos-layout">
       <OfflineStatus pending={pendingCount} syncing={syncing} />
+      {localShift && !realShift && (<section className="panel pos-shift-banner" role="status"><div><h2 className="text-base font-semibold">Offline shift open</h2><p className="mt-1 text-sm text-muted-foreground">Saved on this device. Sales work now and sync when internet returns.</p></div></section>)}
       {!myShift && (
         <section className="panel pos-shift-banner" role="status">
           <div>
@@ -420,12 +451,24 @@ export function ShiftsSection() {
   const deviceOnly = !!waiterDevice && !user;
   const [busy, setBusy] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const { pending, syncing, actor } = useOfflineQueue();
   if (!data) return <p className="loading-state">Sign in to see shifts.</p>;
   const currency = data.restaurant.currency;
-  const myShift = data.shifts.find((s) => s.status === "open" && (deviceOnly ? !!s.staff_id : s.user_id === user?.id));
-  const summary = myShift
-    ? shiftSummary(data.orders, myShift.id, Number(myShift.opening_cash), data.refunds)
-    : null;
+  const closedPending = pendingCloseIds(pending);
+  const realShift = data.shifts.find((s) => s.status === "open" && !closedPending.has(s.id) && (deviceOnly ? !!s.staff_id : s.user_id === user?.id));
+  const localShift = pendingOpenShift(pending, data.restaurant.id, actor);
+  const myShift = realShift ?? (localShift ? { id: localShift.id, opening_cash: localShift.opening_cash, opened_at: new Date(localShift.created_at).toISOString(), status: "open" as const, user_id: user?.id ?? null, staff_id: null } : undefined);
+  const pendingSales = pending.filter((i): i is OfflineSale => i.kind === "pos-sale" && i.shift_id === myShift?.id);
+  const baseSummary = myShift ? shiftSummary(data.orders, myShift.id, Number(myShift.opening_cash), data.refunds) : null;
+  const summary = baseSummary ? {
+    ...baseSummary,
+    orderCount: baseSummary.orderCount + pendingSales.length,
+    totalSales: baseSummary.totalSales + pendingSales.reduce((a, x) => a + x.total, 0),
+    cashSales: baseSummary.cashSales + pendingSales.filter((x) => x.payment_method === "cash").reduce((a, x) => a + x.total, 0),
+    cardSales: baseSummary.cardSales + pendingSales.filter((x) => x.payment_method === "card").reduce((a, x) => a + x.total, 0),
+    expectedCash: baseSummary.expectedCash + pendingSales.filter((x) => x.payment_method === "cash").reduce((a, x) => a + x.total, 0),
+  } : null;
+  const devicePart = deviceOnly ? { device_token: waiterDevice.token } : {};
 
   async function run(work: () => Promise<unknown>, message: string) {
     setBusy(true);
@@ -440,12 +483,22 @@ export function ShiftsSection() {
     }
   }
 
+  async function openShiftOffline(openingCash: number) {
+    await enqueueItem({ id: crypto.randomUUID(), kind: "shift-open", restaurant_id: data!.restaurant.id, opening_cash: openingCash, actor, ...devicePart, created_at: Date.now(), attempts: 0 });
+    toast.success("Shift opened offline · saved on this device, will sync when online");
+  }
+  async function closeShiftOffline(shiftId: string, closingCash: number, notes: string) {
+    await enqueueItem({ id: crypto.randomUUID(), kind: "shift-close", restaurant_id: data!.restaurant.id, shift_id: shiftId, closing_cash: closingCash, notes, actor, ...devicePart, created_at: Date.now(), attempts: 0 });
+    toast.success("Shift closed offline · saved on this device, will sync when online");
+  }
+
   return (
     <div className="grid gap-4">
+      <OfflineStatus pending={pending.length} syncing={syncing} />
       <section className="panel shift-panel">
         {myShift && summary ? (
           <>
-            <div className="shift-head"><span className="shift-head-icon"><Clock /></span><div><h2>Current shift <span className="shift-open-badge">● Open</span></h2>
+            <div className="shift-head"><span className="shift-head-icon"><Clock /></span><div><h2>Current shift <span className="shift-open-badge">● {localShift && !realShift ? "Open · pending sync" : "Open"}</span></h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Opened {new Date(myShift.opened_at).toLocaleString()} · Opening cash{" "}
               {money(Number(myShift.opening_cash), currency)}
@@ -464,13 +517,16 @@ export function ShiftsSection() {
               onSubmit={(e) => {
                 e.preventDefault();
                 const fd = new FormData(e.currentTarget);
-                void run(
-                  () =>
-                    deviceOnly
-                      ? deviceClose({ data: { device_token: waiterDevice.token, shift_id: myShift.id, closing_cash: Number(fd.get("closing_cash")), notes: String(fd.get("notes") ?? "") } })
-                      : close({ data: { shift_id: myShift.id, closing_cash: Number(fd.get("closing_cash")), notes: String(fd.get("notes") ?? "") } }),
-                  "Shift closed",
-                );
+                const closingCash = Number(fd.get("closing_cash"));
+                const notes = String(fd.get("notes") ?? "");
+                if (!navigator.onLine || localShift) { void closeShiftOffline(myShift.id, closingCash, notes); return; }
+                setBusy(true);
+                void (deviceOnly
+                  ? deviceClose({ data: { device_token: waiterDevice.token, shift_id: myShift.id, closing_cash: closingCash, notes } })
+                  : close({ data: { shift_id: myShift.id, closing_cash: closingCash, notes } }))
+                  .then(async () => { toast.success("Shift closed"); await refresh(); })
+                  .catch(async (err) => { if (isNetworkError(err)) await closeShiftOffline(myShift.id, closingCash, notes); else toast.error(err instanceof Error ? err.message : "Shift update failed"); })
+                  .finally(() => setBusy(false));
               }}
             >
               <label className="text-xs">
@@ -508,13 +564,15 @@ export function ShiftsSection() {
               onSubmit={(e) => {
                 e.preventDefault();
                 const fd = new FormData(e.currentTarget);
-                void run(
-                  () =>
-                    deviceOnly
-                      ? deviceOpen({ data: { device_token: waiterDevice.token, opening_cash: Number(fd.get("opening_cash")) } })
-                      : open({ data: { restaurant_id: data.restaurant.id, opening_cash: Number(fd.get("opening_cash")) } }),
-                  "Shift opened",
-                );
+                const openingCash = Number(fd.get("opening_cash"));
+                if (!navigator.onLine) { void openShiftOffline(openingCash); return; }
+                setBusy(true);
+                void (deviceOnly
+                  ? deviceOpen({ data: { device_token: waiterDevice.token, opening_cash: openingCash } })
+                  : open({ data: { restaurant_id: data.restaurant.id, opening_cash: openingCash } }))
+                  .then(async () => { toast.success("Shift opened"); await refresh(); })
+                  .catch(async (err) => { if (isNetworkError(err)) await openShiftOffline(openingCash); else toast.error(err instanceof Error ? err.message : "Shift update failed"); })
+                  .finally(() => setBusy(false));
               }}
             >
               <label className="text-xs">

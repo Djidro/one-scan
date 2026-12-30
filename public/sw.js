@@ -1,11 +1,11 @@
-// StampFlow service worker v3 offline PWA.
+// StampFlow service worker v4 offline PWA.
 // v1 cached any static-asset response cache-first forever: a deploy-time
 // 404/HTML error page for a JS chunk was then served as JS on every visit,
 // which made pages (e.g. /auth) show "This page didn't load" until the
 // user cleared site data. v2 uses a new cache (old caches are deleted on
 // activate), only caches OK non-HTML asset responses, and never serves the
 // home page HTML for a different route.
-const C = "stampflow-v3";
+const C = "stampflow-v4";
 self.addEventListener("install", (e) => {
   e.waitUntil(
     caches

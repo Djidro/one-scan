@@ -182,14 +182,21 @@ export const waiterLogout = createServerFn({ method: "POST" })
 
 export const waiterOpenShift = createServerFn({ method: "POST" })
   .validator((v: unknown) =>
-    deviceSchema.extend({ opening_cash: z.coerce.number().min(0).max(1000000) }).parse(v),
+    deviceSchema.extend({ opening_cash: z.coerce.number().min(0).max(1000000), shift_id: z.string().uuid().optional(), opened_at: z.string().optional() }).parse(v),
   )
-  .handler(async ({ data }) =>
-    deviceRpc<string>("waiter_open_shift", {
-      session_hash: await sha256Hex(data.device_token),
-      opening: data.opening_cash,
-    }),
-  );
+  .handler(async ({ data }) => {
+    try {
+      return await deviceRpc<string>("waiter_open_shift", {
+        session_hash: await sha256Hex(data.device_token),
+        opening: data.opening_cash,
+        ...(data.shift_id ? { sid: data.shift_id, opened: data.opened_at ?? null } : {}),
+      });
+    } catch (e) {
+      if (data.shift_id && e instanceof Error && /sid|function|schema/i.test(e.message))
+        throw new Error("Offline shift sync needs the latest database update. Your shift stays saved on this device.");
+      throw e;
+    }
+  });
 
 export const waiterCloseShift = createServerFn({ method: "POST" })
   .validator((v: unknown) =>
@@ -198,16 +205,24 @@ export const waiterCloseShift = createServerFn({ method: "POST" })
         shift_id: z.string().uuid(),
         closing_cash: z.coerce.number().min(0).max(1000000),
         notes: z.string().max(1000).default(""),
+        closed_at: z.string().optional(),
       })
       .parse(v),
   )
   .handler(async ({ data }) => {
-    await deviceRpc("waiter_close_shift", {
+    const args = {
       session_hash: await sha256Hex(data.device_token),
       sid: data.shift_id,
       closing: data.closing_cash,
       shift_notes: data.notes,
-    });
+    };
+    try {
+      await deviceRpc("waiter_close_shift", data.closed_at ? { ...args, closed: data.closed_at } : args);
+    } catch (e) {
+      if (data.closed_at && e instanceof Error && /closed|function|schema/i.test(e.message))
+        await deviceRpc("waiter_close_shift", args);
+      else throw e;
+    }
     return true;
   });
 
