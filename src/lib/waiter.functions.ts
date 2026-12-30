@@ -223,19 +223,15 @@ export const waiterPlacePosSale = createServerFn({ method: "POST" })
         table_label: z.string().trim().max(40).default(""),
         customer_name: z.string().trim().max(100).default(""),
         payment_method: z.enum(["cash", "card"]),
+        request_key: z.string().uuid().optional(),
       })
       .parse(v),
   )
-  .handler(async ({ data }) =>
-    deviceRpc<number>("waiter_place_pos_order", {
-      session_hash: await sha256Hex(data.device_token),
-      cart: data.cart,
-      table_label: data.table_label,
-      customer_label: data.customer_name,
-      payment: data.payment_method,
-      sid: data.shift_id,
-    }),
-  );
+  .handler(async ({ data }) => {
+    const args = { session_hash: await sha256Hex(data.device_token), cart: data.cart, table_label: data.table_label, customer_label: data.customer_name, payment: data.payment_method, sid: data.shift_id };
+    try { return await deviceRpc<number>("waiter_place_pos_order", { ...args, ...(data.request_key ? { request_key: data.request_key } : {}) }); }
+    catch (e) { if (data.request_key && e instanceof Error && /request_key|function/i.test(e.message)) return deviceRpc<number>("waiter_place_pos_order", args); throw e; }
+  });
 
 export const waiterAcceptOrder = createServerFn({ method: "POST" })
   .validator((v: unknown) =>

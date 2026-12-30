@@ -360,9 +360,9 @@ export function ReportsSection() {
   const unlinkedRefunds = visibleRefunds.filter((r) => !r.shift_id);
 
   return (
-    <div className="grid gap-4">
-      <section className="panel p-5">
-        <h2 className="text-base font-semibold">
+    <div className="reports-page">
+      <section className="panel reports-panel">
+        <h2 className="reports-title">
           {owner ? "Closed shifts — all staff" : "Your closed shifts"}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -375,7 +375,7 @@ export function ReportsSection() {
           {closed.map((shift) => {
             const report = shiftReport(shift, data.orders, visibleRefunds);
             return (
-              <article key={shift.id} className="rounded-lg border border-border p-4">
+              <article key={shift.id} className="report-shift">
                 <div className="flex flex-wrap justify-between gap-2 text-sm">
                   <strong>
                     {new Date(shift.opened_at).toLocaleString()} →{" "}
@@ -383,11 +383,7 @@ export function ReportsSection() {
                     {owner && shift.user_id !== user?.id ? " · staff" : ""}
                   </strong>
                   <span
-                    className={
-                      report.variance === 0
-                        ? "text-muted-foreground"
-                        : "font-semibold text-destructive"
-                    }
+                    className={`report-variance ${report.variance === 0 ? "ok" : "bad"}`}
                   >
                     Variance{" "}
                     {report.variance == null
@@ -395,15 +391,12 @@ export function ReportsSection() {
                       : `${report.variance > 0 ? "+" : ""}${fmt(report.variance)}`}
                   </span>
                 </div>
-                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="report-stats">
                   <Stat label="Orders" value={String(report.orderCount)} />
                   <Stat label="Total sales" value={fmt(report.totalSales)} />
                   <Stat label="Cash sales" value={fmt(report.cashSales)} />
                   <Stat label="Card sales" value={fmt(report.cardSales)} />
-                  <Stat
-                    label="Refunds"
-                    value={`${fmt(report.totalRefunds)} (cash ${fmt(report.cashRefunds)} · card ${fmt(report.cardRefunds)})`}
-                  />
+                  <Stat label="Refunds" value={fmt(report.totalRefunds)} sub={`Cash ${fmt(report.cashRefunds)} · Card ${fmt(report.cardRefunds)}`} />
                   <Stat label="Expected cash" value={fmt(report.expectedCash)} />
                   <Stat
                     label="Counted cash"
@@ -447,8 +440,8 @@ export function ReportsSection() {
       </section>
 
       {unlinkedRefunds.length > 0 && (
-        <section className="panel p-5">
-          <h2 className="text-sm font-semibold">Refunds not linked to a shift</h2>
+        <section className="panel reports-panel">
+          <h2 className="reports-title">Refunds not linked to a shift</h2>
           <div className="mt-3 grid gap-2">
             {unlinkedRefunds.map((r) => (
               <p key={r.id} className="rounded-lg border border-border p-3 text-sm">
@@ -470,11 +463,12 @@ export function ReportsSection() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="rounded-lg border border-border p-3">
-      <small className="text-muted-foreground">{label}</small>
-      <strong className="block text-base">{value}</strong>
+    <div className="report-stat">
+      <small>{label}</small>
+      <strong>{value}</strong>
+      {sub && <span>{sub}</span>}
     </div>
   );
 }

@@ -82,7 +82,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     // twitter:image here: every page without its own would inherit the root's preview image.
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" },
       { title: "StampFlow — QR Menu & Café System" },
       { name: "description", content: "StampFlow is a QR menu and café system: QR table ordering, waiter POS and shifts, order countdown, receipts, reports and AI menu help for cafés." },{name:"robots",content:"index,follow"},
       { name: "author", content: "StampFlow" },

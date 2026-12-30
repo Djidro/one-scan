@@ -37,6 +37,7 @@ import {
 } from "@/lib/waiter.functions";
 import { WAITER_LINK_MINUTES } from "@/lib/waiter-device";
 import { useSession, useWorkspace } from "./session";
+import { enqueueSale, listPending, syncPending, retryDelayMs, type OfflineSale } from "@/lib/offline-queue";
 
 function useStaffData() {
   const workspace = useWorkspace();
@@ -76,6 +77,14 @@ function ProductImage({
   );
 }
 
+
+export function OfflineStatus({ pending, syncing }: { pending: number; syncing: boolean }) {
+  const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
+  useEffect(() => { const on = () => setOnline(true), off = () => setOnline(false); window.addEventListener("online", on); window.addEventListener("offline", off); return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); }; }, []);
+  const label = syncing ? "Syncing" : online ? "Online" : "Offline";
+  return <div className={`offline-status ${label.toLowerCase()}`} role="status"><span className="offline-dot" />{label}{pending > 0 ? ` · ${pending} pending to sync` : ""}</div>;
+}
+
 export function SalesSection() {
   const { data, user, waiterDevice, refresh } = useStaffData();
   const sale = useServerFn(placePosSale);
@@ -89,6 +98,26 @@ export function SalesSection() {
   const [category, setCategory] = useState("All");
   const [cartOpen, setCartOpen] = useState(false);
   const submittingRef = useRef(false);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [syncing, setSyncing] = useState(false);
+  const sendOffline = async (s: OfflineSale) => s.device_token
+    ? deviceSale({ data: { device_token: s.device_token, shift_id: s.shift_id, cart: s.cart, table_label: s.table_label, customer_name: s.customer_name, payment_method: s.payment_method, request_key: s.id } })
+    : sale({ data: { restaurant_id: s.restaurant_id, shift_id: s.shift_id, cart: s.cart, table_label: s.table_label, customer_name: s.customer_name, payment_method: s.payment_method, request_key: s.id } });
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const run = async () => {
+      const pending = await listPending(); setPendingCount(pending.length);
+      if (!pending.length || !navigator.onLine) return;
+      setSyncing(true);
+      const r = await syncPending(sendOffline); setSyncing(false); setPendingCount(r.remaining);
+      if (r.synced) { toast.success(`${r.synced} offline sale${r.synced > 1 ? "s" : ""} synced`); await refresh(); }
+      if (r.remaining) timer = setTimeout(run, retryDelayMs(Math.max(...pending.map((x) => x.attempts))));
+    };
+    void run();
+    window.addEventListener("online", run); window.addEventListener("stampflow-offline-queue", run);
+    return () => { clearTimeout(timer); window.removeEventListener("online", run); window.removeEventListener("stampflow-offline-queue", run); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const cafeId = data?.restaurant.id;
   const prevCafeRef = useRef(cafeId);
   useEffect(() => {
@@ -147,11 +176,21 @@ export function SalesSection() {
     setBusy(true);
     try {
       const cart = lines.map((l) => ({ id: l.id, quantity: l.quantity }));
-      const number =
-        waiterDevice && !user
-          ? await deviceSale({ data: { device_token: waiterDevice.token, shift_id: myShift.id, cart, table_label: table, customer_name: customer, payment_method: payment } })
-          : await sale({ data: { restaurant_id: data.restaurant.id, shift_id: myShift.id, cart, table_label: table, customer_name: customer, payment_method: payment } });
-      toast.success(`Sale #${number} done · ${money(total, currency)}`);
+      const offlineSale: OfflineSale = { id: crypto.randomUUID(), kind: "pos-sale", restaurant_id: data.restaurant.id, shift_id: myShift.id, cart, table_label: table, customer_name: customer, payment_method: payment, total, actor: user?.id ?? `waiter:${waiterDevice?.restaurantId ?? ""}`, ...(waiterDevice && !user ? { device_token: waiterDevice.token } : {}), created_at: Date.now(), attempts: 0 };
+      if (!navigator.onLine) {
+        await enqueueSale(offlineSale); setPendingCount((await listPending()).length);
+        toast.success(`Saved offline · ${money(total, currency)} · will sync when online`);
+      } else {
+        try {
+          const number = await sendOffline(offlineSale);
+          toast.success(`Sale #${number} done · ${money(total, currency)}`);
+        } catch (err) {
+          if (err instanceof Error && /fetch|network|offline|failed/i.test(err.message)) {
+            await enqueueSale(offlineSale); setPendingCount((await listPending()).length);
+            toast.success(`Saved offline · ${money(total, currency)} · will sync when online`);
+          } else throw err;
+        }
+      }
       setQty({});
       setTable("");
       setCustomer("");
@@ -167,6 +206,7 @@ export function SalesSection() {
 
   return (
     <div className="pos-layout">
+      <OfflineStatus pending={pendingCount} syncing={syncing} />
       {!myShift && (
         <section className="panel pos-shift-banner" role="status">
           <div>

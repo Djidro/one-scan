@@ -144,15 +144,17 @@ export function useWorkspace() {
       restaurantId,
     ],
     queryFn: async (): Promise<Workspace> => {
-      if (deviceOnly)
-        return await withTimeout(
-          getWaiterWorkspace({ data: { device_token: waiterDevice.token } }),
-          20000,
-          "Waiter workspace took too long to load. Check internet and try again.",
-        );
-      return (await getWorkspace({
-        data: restaurantId ? { restaurant_id: restaurantId } : {},
-      })) as Workspace;
+      const snapKey = `stampflow-workspace-${user?.id ?? waiterDevice?.restaurantId ?? "anon"}-${restaurantId}`;
+      try {
+        const fresh = deviceOnly
+          ? await withTimeout(getWaiterWorkspace({ data: { device_token: waiterDevice.token } }), 20000, "Waiter workspace took too long to load. Check internet and try again.")
+          : ((await getWorkspace({ data: restaurantId ? { restaurant_id: restaurantId } : {} })) as Workspace);
+        try { localStorage.setItem(snapKey, JSON.stringify(fresh)); } catch { /* full/blocked */ }
+        return fresh as Workspace;
+      } catch (e) {
+        try { const snap = localStorage.getItem(snapKey); if (snap) return JSON.parse(snap) as Workspace; } catch { /* ignore */ }
+        throw e;
+      }
     },
     enabled: !!user || deviceOnly,
     staleTime: 0,
