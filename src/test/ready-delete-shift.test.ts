@@ -25,7 +25,7 @@ describe("ready status persistence", () => {
   it("RPCs return and verify saved status", () => {
     expect(migration).toContain("update_order_status");
     expect(migration).toContain("RETURNING ord.status INTO v_status");
-    expect(read("src/lib/operations.functions.ts")).toContain("saved!==data.status");
+    expect(read("src/lib/operations.functions.ts")).toContain("saved===data.status");
     expect(read("src/lib/waiter.functions.ts")).toContain("saved !== data.status");
   });
   it("client cancels stale refetch and rolls back on failure", () => {
@@ -82,5 +82,26 @@ describe("migration live-DB guards", () => {
     expect(migration).toContain("to_regprocedure('public.waiter_device_staff(text)')");
     expect(migration).not.toContain("DECLARE o public.orders");
     expect(migration).not.toContain("DECLARE r public.restaurants");
+  });
+});
+
+describe("2026-12-30 live test fixes", () => {
+  it("accept timestamp is not compared to Preparing, workspace refetched", () => {
+    const m = read("src/components/platform/management.tsx");
+    expect(m).toContain("verify=true");
+    expect(m).toContain("orderAcceptFn({data}),false)");
+    expect(m).toContain("invalidateQueries({queryKey:['workspace']});return saved");
+  });
+  it("ready and open shift have direct verified fallbacks", () => {
+    const ops = read("src/lib/operations.functions.ts");
+    expect(ops).toContain("from('orders').update({status:data.status})");
+    expect(ops).toContain("from('shifts').insert(");
+    expect(ops).toContain("Shift is closed. Open the shift to accept orders.");
+  });
+  it("customer orders check open shift before placing", () => {
+    const p = read("src/lib/platform.functions.ts");
+    expect(p).toContain("restaurant_shift_open");
+    expect(p).toContain("pubRow.shift_open===false");
+    expect(read("supabase/migrations/20261230180000_ready_shift_guard_reassert.sql")).toContain("orders_shift_guard");
   });
 });
