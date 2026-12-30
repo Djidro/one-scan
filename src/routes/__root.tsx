@@ -3,7 +3,6 @@ import {
   Outlet,
   Link,
   createRootRouteWithContext,
-  useRouter,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -38,11 +37,25 @@ function NotFoundComponent() {
   );
 }
 
+async function hardReload() {
+  try {
+    if ("caches" in window) await Promise.all((await caches.keys()).map((k) => caches.delete(k)));
+    if ("serviceWorker" in navigator)
+      await Promise.all((await navigator.serviceWorker.getRegistrations()).map((r) => r.unregister()));
+  } catch {}
+  window.location.reload();
+}
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
-  const router = useRouter();
   useEffect(() => {
     reportError(error, { boundary: "tanstack_root_error_component" });
+    // Stale PWA cache after a deploy: old HTML asks for a JS chunk that no
+    // longer exists. Clear caches once and reload instead of stranding user.
+    const msg = String((error as Error)?.message ?? error);
+    if (/chunk|dynamically imported|module script|failed to fetch/i.test(msg) && navigator.onLine) {
+      const key = "sf-chunk-reload";
+      if (!sessionStorage.getItem(key)) { sessionStorage.setItem(key, "1"); void hardReload(); }
+    }
   }, [error]);
 
   return (
@@ -56,10 +69,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
+            onClick={() => { sessionStorage.removeItem("sf-chunk-reload"); void hardReload(); }}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Try again
