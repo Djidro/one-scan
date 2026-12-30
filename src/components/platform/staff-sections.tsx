@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Banknote,
+  BarChart3,
+  Clock,
+  Coins,
+  Layers,
+  RotateCcw,
+  ShoppingBag,
   Coffee,
   CreditCard,
   Link2,
@@ -393,26 +399,25 @@ export function ShiftsSection() {
 
   return (
     <div className="grid gap-4">
-      <section className="panel p-5">
+      <section className="panel shift-panel">
         {myShift && summary ? (
           <>
-            <h2 className="text-base font-semibold">Your shift is open</h2>
+            <div className="shift-head"><span className="shift-head-icon"><Clock /></span><div><h2>Current shift <span className="shift-open-badge">● Open</span></h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Opened {new Date(myShift.opened_at).toLocaleString()} · Opening cash{" "}
               {money(Number(myShift.opening_cash), currency)}
-            </p>
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
-              <Stat label="Orders" value={String(summary.orderCount)} />
-              <Stat label="Total sales" value={money(summary.totalSales, currency)} />
-              <Stat label="Cash sales" value={money(summary.cashSales, currency)} />
-              <Stat label="Card sales" value={money(summary.cardSales, currency)} />
-              <Stat label="Refunds" value={money(summary.totalRefunds, currency)} />
+            </p></div></div>
+            <div className="shift-stats">
+              <Stat label="Orders" value={String(summary.orderCount)} icon={<ShoppingBag />} />
+              <Stat label="Total sales" value={money(summary.totalSales, currency)} icon={<BarChart3 />} />
+              <Stat label="Cash sales" value={money(summary.cashSales, currency)} icon={<Coins />} />
+              <Stat label="Card sales" value={money(summary.cardSales, currency)} icon={<CreditCard />} />
+              <Stat label="Refunds" value={money(summary.totalRefunds, currency)} icon={<RotateCcw />} />
             </div>
-            <p className="mt-3 text-sm">
-              Expected cash in drawer: <strong>{money(summary.expectedCash, currency)}</strong>
+            <p className="shift-expected"><Coins /> Expected cash in drawer: <strong>{money(summary.expectedCash, currency)}</strong>
             </p>
             <form
-              className="mt-4 grid gap-3 sm:grid-cols-[180px_1fr_auto]"
+              className="shift-close-form"
               onSubmit={(e) => {
                 e.preventDefault();
                 const fd = new FormData(e.currentTarget);
@@ -444,7 +449,7 @@ export function ShiftsSection() {
                   className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm"
                 />
               </label>
-              <Button className="self-end" disabled={busy}>
+              <Button className="shift-close-btn" disabled={busy}>
                 Close shift
               </Button>
             </form>
@@ -486,8 +491,8 @@ export function ShiftsSection() {
           </>
         )}
       </section>
-      <section className="panel p-5">
-        <h2 className="text-sm font-semibold">
+      <section className="panel shift-panel">
+        <h2 className="shift-list-title"><Layers /> 
           {data.role === "owner" ? "All shifts" : "Your shifts"}
         </h2>
         {!data.shifts.length && (
@@ -497,10 +502,9 @@ export function ShiftsSection() {
           {data.shifts.map((s) => (
             <div
               key={s.id}
-              className="flex flex-wrap justify-between gap-2 rounded-lg border border-border p-3 text-sm"
+              className="shift-row"
             >
-              <span>
-                {new Date(s.opened_at).toLocaleString()} · {s.status}
+              <span><Clock /> {new Date(s.opened_at).toLocaleString()} · {s.status}
                 {data.role === "owner" && s.user_id !== user?.id ? " · staff" : ""}
               </span>
               <span className="text-muted-foreground">
@@ -556,11 +560,11 @@ export function ShiftsSection() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, icon }: { label: string; value: string; icon?: React.ReactNode }) {
   return (
-    <div className="rounded-lg border border-border p-3">
-      <small className="text-muted-foreground">{label}</small>
-      <strong className="block text-base">{value}</strong>
+    <div className="shift-stat">
+      {icon && <span className="shift-stat-icon">{icon}</span>}
+      <span><small>{label}</small><strong>{value}</strong></span>
     </div>
   );
 }
