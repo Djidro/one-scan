@@ -1,0 +1,3 @@
+import {describe,it,expect} from 'vitest';import {readFileSync} from 'node:fs';
+const css=readFileSync('src/styles.css','utf8');
+describe('all devices topbar',()=>{it('sticky clickable safe-area',()=>{expect(css).toContain('.topbar{position:sticky');expect(css).toContain('env(safe-area-inset-top)');expect(css).toContain('min-height:44px')});it('closed sidebar cannot block taps',()=>{expect(css).toContain('visibility:hidden;pointer-events:none');expect(css).toContain('.sidebar.open{transform:translateX(0);visibility:visible;pointer-events:auto}')});it('tablet uses mobile menu, laptop sidebar',()=>{expect(css).toContain('@media(max-width:900px)');expect(css).toContain('@media(min-width:901px)')})});
