@@ -46,12 +46,18 @@ export function ReceiptsSection() {
   const [selectedId, setSelectedId] = useState("");
   const [busy, setBusy] = useState(false);
   const refundingRef = useRef(false);
+  const detailRef = useRef<HTMLElement | null>(null);
   const cafeId = data?.restaurant.id;
   useEffect(() => {
     // A receipt selected in one cafe must not stay open in another.
     setSelectedId("");
     setSearch("");
   }, [cafeId]);
+  useEffect(() => {
+    // Detail sits below the list: bring the tapped receipt into view so the
+    // click is visibly answered instead of changing content off-screen.
+    if (selectedId) detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [selectedId]);
   const orders = useMemo(() => data?.orders ?? [], [data?.orders]);
   const refunds = useMemo(() => data?.refunds ?? [], [data?.refunds]);
   const receipts = useMemo(() => searchReceipts(orders, search), [orders, search]);
@@ -176,8 +182,9 @@ export function ReceiptsSection() {
               <button
                 key={o.id}
                 type="button"
-                onClick={() => setSelectedId(o.id === selectedId ? "" : o.id)}
+                onClick={() => setSelectedId(o.id)}
                 aria-expanded={o.id === selectedId}
+                aria-label={`View receipt ${o.number}`}
                 className={`receipt-row${o.id === selectedId ? " selected" : ""}`}
               >
                 <span className="receipt-row-icon"><ReceiptText aria-hidden="true" /></span>
@@ -203,7 +210,7 @@ export function ReceiptsSection() {
       </section>
 
       {selected && (
-        <section className="panel receipts-panel receipts-detail" aria-label={`Receipt ${selected.number}`}>
+        <section ref={detailRef} className="panel receipts-panel receipts-detail" aria-label={`Receipt ${selected.number}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="receipt-detail-title">
               <span className="receipt-row-icon"><ReceiptText aria-hidden="true" /></span>
