@@ -16,6 +16,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthConfirmRouteImport } from './routes/auth_.confirm'
 import { Route as ManageSectionRouteImport } from './routes/manage.$section'
 import { Route as RestaurantSlugRouteImport } from './routes/restaurant.$slug'
+import { Route as ApiCronBackupRouteImport } from './routes/api/cron.backup'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -52,6 +53,11 @@ const RestaurantSlugRoute = RestaurantSlugRouteImport.update({
   path: '/restaurant/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronBackupRoute = ApiCronBackupRouteImport.update({
+  id: '/api/cron/backup',
+  path: '/api/cron/backup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -61,6 +67,7 @@ export interface FileRoutesByFullPath {
   '/auth/confirm': typeof AuthConfirmRoute
   '/manage/$section': typeof ManageSectionRoute
   '/restaurant/$slug': typeof RestaurantSlugRoute
+  '/api/cron/backup': typeof ApiCronBackupRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -70,6 +77,7 @@ export interface FileRoutesByTo {
   '/auth/confirm': typeof AuthConfirmRoute
   '/manage/$section': typeof ManageSectionRoute
   '/restaurant/$slug': typeof RestaurantSlugRoute
+  '/api/cron/backup': typeof ApiCronBackupRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -80,6 +88,7 @@ export interface FileRoutesById {
   '/auth_/confirm': typeof AuthConfirmRoute
   '/manage/$section': typeof ManageSectionRoute
   '/restaurant/$slug': typeof RestaurantSlugRoute
+  '/api/cron/backup': typeof ApiCronBackupRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -91,6 +100,7 @@ export interface FileRouteTypes {
     | '/auth/confirm'
     | '/manage/$section'
     | '/restaurant/$slug'
+    | '/api/cron/backup'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -100,6 +110,7 @@ export interface FileRouteTypes {
     | '/auth/confirm'
     | '/manage/$section'
     | '/restaurant/$slug'
+    | '/api/cron/backup'
   id:
     | '__root__'
     | '/'
@@ -109,6 +120,7 @@ export interface FileRouteTypes {
     | '/auth_/confirm'
     | '/manage/$section'
     | '/restaurant/$slug'
+    | '/api/cron/backup'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -119,6 +131,7 @@ export interface RootRouteChildren {
   AuthConfirmRoute: typeof AuthConfirmRoute
   ManageSectionRoute: typeof ManageSectionRoute
   RestaurantSlugRoute: typeof RestaurantSlugRoute
+  ApiCronBackupRoute: typeof ApiCronBackupRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -172,6 +185,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RestaurantSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/backup': {
+      id: '/api/cron/backup'
+      path: '/api/cron/backup'
+      fullPath: '/api/cron/backup'
+      preLoaderRoute: typeof ApiCronBackupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -183,6 +203,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthConfirmRoute: AuthConfirmRoute,
   ManageSectionRoute: ManageSectionRoute,
   RestaurantSlugRoute: RestaurantSlugRoute,
+  ApiCronBackupRoute: ApiCronBackupRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
