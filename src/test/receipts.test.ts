@@ -154,6 +154,26 @@ describe("closed shift report", () => {
   });
 });
 
+describe("shift report guest cash", () => {
+  it("open shift counts a completed guest order as cash", () => {
+    const report = shiftReport(
+      {
+        id: "s1",
+        user_id: "w1",
+        status: "open",
+        opened_at: "2026-12-23T08:00:00Z",
+        opening_cash: 20,
+      },
+      [
+        order({ total: 1, payment_method: null }),
+        order({ id: "o2", total: 6, payment_method: "card" }),
+      ],
+      [],
+    );
+    expect(report).toMatchObject({ cashSales: 1, cardSales: 6, expectedCash: 21 });
+  });
+});
+
 describe("receipt text + invite link status", () => {
   it("receipt text shows items, total and refund net", () => {
     const text = receiptText({

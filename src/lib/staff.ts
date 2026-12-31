@@ -50,7 +50,13 @@ export type ShiftSummary = {
   expectedCash: number;
 };
 
-/** Summary of completed POS sales on one shift. Expected cash = opening + cash sales. */
+/** Guest pay-at-counter orders have no payment_method; once Completed they are cash.
+ * Keep in step with close_shift / waiter_close_shift. */
+export function isCashSale(order: { payment_method?: string | null }): boolean {
+  return (order.payment_method ?? "cash") === "cash";
+}
+
+/** Summary of completed sales on one shift. Expected cash = opening + cash sales - cash refunds. */
 export function shiftSummary(
   orders: ShiftOrder[],
   shiftId: string,
@@ -59,9 +65,7 @@ export function shiftSummary(
 ): ShiftSummary {
   const mine = orders.filter((o) => o.shift_id === shiftId && o.status === "Completed");
   const round3 = (n: number) => Math.round(n * 1000) / 1000;
-  const cashSales = round3(
-    mine.filter((o) => o.payment_method === "cash").reduce((n, o) => n + Number(o.total), 0),
-  );
+  const cashSales = round3(mine.filter(isCashSale).reduce((n, o) => n + Number(o.total), 0));
   const cardSales = round3(
     mine.filter((o) => o.payment_method === "card").reduce((n, o) => n + Number(o.total), 0),
   );

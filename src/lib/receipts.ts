@@ -4,6 +4,8 @@
  * helpers mirror it for display and form validation.
  */
 
+import { isCashSale } from "./staff";
+
 export function round3(n: number): number {
   return Math.round(n * 1000) / 1000;
 }
@@ -146,10 +148,7 @@ export function shiftReport(
     .sort((a, b) => Date.parse(a.created_at ?? "") - Date.parse(b.created_at ?? ""));
   const sum = (rows: { total?: number; amount?: number }[], key: "total" | "amount") =>
     round3(rows.reduce((n, r) => n + Number(r[key] ?? 0), 0));
-  const cashSales = sum(
-    mine.filter((o) => o.payment_method === "cash"),
-    "total",
-  );
+  const cashSales = sum(mine.filter(isCashSale), "total");
   const cardSales = sum(
     mine.filter((o) => o.payment_method === "card"),
     "total",

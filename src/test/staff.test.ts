@@ -98,6 +98,29 @@ describe("shift summary", () => {
   });
 });
 
+describe("guest pay-at-counter cash", () => {
+  const guest = { shift_id: "s1", status: "Completed", total: 1, payment_method: null };
+  it("counts a completed order with no payment method as cash", () => {
+    expect(shiftSummary([guest], "s1", 5)).toMatchObject({
+      cashSales: 1,
+      cardSales: 0,
+      expectedCash: 6,
+    });
+  });
+  it("ignores it until completed, and leaves card sales and refunds as before", () => {
+    const orders = [
+      { ...guest, status: "Ready" },
+      { ...guest, status: "Cancelled" },
+      { ...guest, total: 4, payment_method: "card" },
+      { ...guest, total: 3 },
+    ];
+    const summary = shiftSummary(orders, "s1", 5, [
+      { shift_id: "s1", amount: 0.5, payment_method: "cash" },
+    ]);
+    expect(summary).toMatchObject({ cashSales: 3, cardSales: 4, expectedCash: 7.5 });
+  });
+});
+
 describe("POS total", () => {
   it("uses 3-decimal money", () => {
     expect(
