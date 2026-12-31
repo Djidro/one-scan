@@ -5,6 +5,8 @@ import { Brand } from "@/components/platform/brand";
 import { supabase } from "@/integrations/supabase/client";
 import { pageHead } from "@/lib/loyalty";
 import { notifyNewSignup } from "@/lib/telegram.functions";
+import { Turnstile } from "@/components/platform/turnstile";
+import { RESEND_SENT_MESSAGE, captchaSiteKey, visibleSendError } from "@/lib/auth-security";
 import {
   PENDING_CONFIRM_EMAIL_KEY,
   RESEND_COOLDOWN_SECONDS,
@@ -25,6 +27,9 @@ function Confirm() {
   const [email, setEmail] = useState("");
   const [cooldown, setCooldown] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [captcha, setCaptcha] = useState("");
+  const [captchaRound, setCaptchaRound] = useState(0);
+  const captchaPending = !!captchaSiteKey() && !captcha;
   const ran = useRef(false);
 
   useEffect(() => {
@@ -96,18 +101,20 @@ function Confirm() {
 
   async function resend(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (cooldown > 0 || busy || !email) return;
+    if (cooldown > 0 || busy || !email || captchaPending) return;
     setBusy(true);
     const { error } = await supabase.auth.resend({
       type: "signup",
       email,
-      options: { emailRedirectTo: window.location.origin + "/auth/confirm?next=" + encodeURIComponent(next) },
+      options: { emailRedirectTo: window.location.origin + "/auth/confirm?next=" + encodeURIComponent(next), ...(captcha ? { captchaToken: captcha } : {}) },
     });
     setBusy(false);
-    if (error) { setMessage(confirmErrorMessage(error.message)); return; }
+    setCaptcha(""); setCaptchaRound((n) => n + 1);
+    const shown = error && visibleSendError(error);
+    if (shown) { setMessage(shown); return; }
     localStorage.setItem(PENDING_CONFIRM_EMAIL_KEY, email);
     setCooldown(RESEND_COOLDOWN_SECONDS);
-    setMessage("New confirmation email sent to " + email + ". Open the link to finish.");
+    setMessage(RESEND_SENT_MESSAGE);
   }
 
   return (
@@ -121,7 +128,8 @@ function Confirm() {
         {state === "error" && (<>
           <form className="form-grid mt-4" onSubmit={resend}>
             <label>Email address<input name="email" type="email" autoComplete="email" required inputMode="email" value={email} onChange={(e) => setEmail(e.target.value.trim().toLowerCase())} /></label>
-            <Button disabled={busy || cooldown > 0} type="submit">
+            <Turnstile key={captchaRound} onToken={setCaptcha} />
+            <Button disabled={busy || captchaPending || cooldown > 0} type="submit">
               {cooldown > 0 ? "Resend in " + cooldown + "s" : "Resend confirmation email"}
             </Button>
           </form>

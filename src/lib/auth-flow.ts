@@ -68,6 +68,8 @@ export function loginErrorMessage(raw: string | null | undefined): string {
   const m = (raw ?? "").toLowerCase();
   if (m.includes("email not confirmed") || m.includes("not confirmed"))
     return "Please confirm your email first. Open the confirmation link we sent, or resend it below.";
+  if (m.includes("captcha"))
+    return "Security check failed. Please try again.";
   if (m.includes("invalid login credentials"))
     return "Wrong email or password. If you signed up with Google, use Continue with Google.";
   if (m.includes("fetch") || m.includes("network"))

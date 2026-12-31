@@ -4,12 +4,14 @@ import { Button } from "@/components/ui/button";
 import { Brand } from "@/components/platform/brand";
 import { supabase } from "@/integrations/supabase/client";
 import { pageHead } from "@/lib/loyalty";
-import { confirmErrorMessage } from "@/lib/auth-flow";
+import { PasswordInput } from "@/components/platform/password-input";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => pageHead("Reset password","Set a new secure password for your StampFlow account.",{path:'/reset-password',noindex:true}),
   component: Reset,
 });
+
+const BAD_LINK = "This reset link is invalid, expired or already used. Go back to sign in and use Forgot password for a new one.";
 
 function Reset() {
   const navigate = useNavigate();
@@ -24,14 +26,14 @@ function Reset() {
     void (async () => {
       const params = new URLSearchParams(window.location.search);
       const err = params.get("error_description") || params.get("error");
-      if (err) { setMessage(confirmErrorMessage(err)); return; }
+      if (err) { setMessage(BAD_LINK); return; }
       const tokenHash = params.get("token_hash");
       const code = params.get("code");
       let error: { message: string } | null = null;
       if (tokenHash) ({ error } = await supabase.auth.verifyOtp({ type: "recovery", token_hash: tokenHash }));
       else if (code) ({ error } = await supabase.auth.exchangeCodeForSession(code));
       else { setMessage("Open the password reset link from your email to continue."); return; }
-      if (error) { setMessage(confirmErrorMessage(error.message)); return; }
+      if (error) { setMessage(BAD_LINK); return; }
       window.history.replaceState(null, "", window.location.pathname);
       setReady(true); setMessage("");
     })();
@@ -57,8 +59,8 @@ function Reset() {
         <h1>Set a new password</h1>
         {ready ? (
           <form className="form-grid" onSubmit={submit}>
-            <label>New password<input name="password" type="password" minLength={8} maxLength={128} required autoComplete="new-password" /></label>
-            <label>Confirm password<input name="confirm" type="password" required autoComplete="new-password" /></label>
+            <PasswordInput label="New password" name="password" minLength={8} maxLength={128} required autoComplete="new-password" />
+            <PasswordInput label="Confirm password" name="confirm" required autoComplete="new-password" />
             <Button disabled={busy}>{busy ? "Updating…" : "Update password"}</Button>
           </form>
         ) : null}

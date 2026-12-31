@@ -7,6 +7,9 @@ import { Brand } from "@/components/platform/brand";
 import { useSession } from "@/components/platform/session";
 import { supabase } from "@/integrations/supabase/client";
 import { pageHead } from "@/lib/loyalty";
+import { PasswordInput } from "@/components/platform/password-input";
+import { Turnstile } from "@/components/platform/turnstile";
+import { RESEND_SENT_MESSAGE, RESET_SENT_MESSAGE, SIGNUP_SENT_MESSAGE, captchaSiteKey, isDisposableEmail, revealsAccount, visibleSendError } from "@/lib/auth-security";
 import { notifyNewSignup } from "@/lib/telegram.functions";
 import { PENDING_CONFIRM_EMAIL_KEY, RESEND_COOLDOWN_SECONDS, confirmErrorMessage, loginErrorMessage, safeNextPath } from "@/lib/auth-flow";
 
@@ -31,6 +34,11 @@ function Auth() {
   const [message, setMessage] = useState("");
   const [pendingEmail, setPendingEmail] = useState("");
   const [cooldown, setCooldown] = useState(0);
+  const [resetCooldown, setResetCooldown] = useState(0);
+  const [captcha, setCaptcha] = useState("");
+  const [captchaRound, setCaptchaRound] = useState(0);
+  const captchaPending = !!captchaSiteKey() && !captcha;
+  const spendCaptcha = () => { setCaptcha(""); setCaptchaRound((n) => n + 1); };
   const customerFlow = next.startsWith("/restaurant/");
   const confirmUrl = () =>
     window.location.origin + "/auth/confirm?next=" + encodeURIComponent(next);
@@ -49,6 +57,11 @@ function Auth() {
     const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
     return () => clearTimeout(t);
   }, [cooldown]);
+  useEffect(() => {
+    if (resetCooldown <= 0) return;
+    const t = setTimeout(() => setResetCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resetCooldown]);
 
   const goNext = useCallback(() => {
     const saved = sessionStorage.getItem("auth-next");
@@ -106,16 +119,18 @@ function Auth() {
 
   async function resend(email: string) {
     if (!email || cooldown > 0) return;
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setMessage("");
     const { error: e } = await supabase.auth.resend({
       type: "signup",
       email,
-      options: { emailRedirectTo: confirmUrl() },
+      options: { emailRedirectTo: confirmUrl(), ...(captcha ? { captchaToken: captcha } : {}) },
     });
     setBusy(false);
-    if (e) { setError(confirmErrorMessage(e.message)); return; }
+    spendCaptcha();
+    const shown = e && visibleSendError(e);
+    if (shown) { setError(shown); return; }
     setCooldown(RESEND_COOLDOWN_SECONDS);
-    setMessage("New confirmation email sent to " + email + ". Open the link to finish.");
+    setMessage(RESEND_SENT_MESSAGE);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -125,35 +140,36 @@ function Auth() {
     const password = String(fd.get("password") ?? "");
     const name = String(fd.get("name") ?? "").trim();
     setError(""); setMessage(""); setBusy(true);
+    const captchaToken = captcha || undefined;
     try {
       if (mode === "forgot") {
         const { error: e } = await supabase.auth.resetPasswordForEmail(email, {
           redirectTo: window.location.origin + "/reset-password",
+          ...(captchaToken ? { captchaToken } : {}),
         });
-        if (e) throw e;
-        setMessage("If an account exists for " + email + ", a password reset link was sent.");
+        const shown = e && visibleSendError(e);
+        if (shown) throw new Error(shown);
+        setResetCooldown(RESEND_COOLDOWN_SECONDS);
+        setMessage(RESET_SENT_MESSAGE);
       } else if (mode === "signup") {
+        if (isDisposableEmail(email)) throw new Error("Please use a permanent email address. Temporary inboxes are not allowed.");
         const { data, error: e } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: confirmUrl(), data: { full_name: name } },
+          options: { emailRedirectTo: confirmUrl(), data: { full_name: name }, ...(captchaToken ? { captchaToken } : {}) },
         });
-        if (e) throw e;
-        // Existing confirmed account: Supabase returns a user with no
-        // identities and sends no email (anti-enumeration).
-        if (data.user && (data.user.identities?.length ?? 0) === 0) {
-          setError("This email already has an account. Sign in, or use Forgot password.");
-          setMode("login");
-        } else if (data.session) {
+        // New and already-registered addresses must look identical.
+        if (e && !revealsAccount(e)) throw new Error(visibleSendError(e) ?? e.message);
+        if (data?.session) {
           goNext(); // confirmation already satisfied
         } else {
           setPendingEmail(email);
           localStorage.setItem(PENDING_CONFIRM_EMAIL_KEY, email);
           setCooldown(RESEND_COOLDOWN_SECONDS);
-          setMessage("Account created. We sent a confirmation link to " + email + ". Open it on any device to finish, then sign in.");
+          setMessage(SIGNUP_SENT_MESSAGE);
         }
       } else {
-        const { error: e } = await supabase.auth.signInWithPassword({ email, password });
+        const { error: e } = await supabase.auth.signInWithPassword({ email, password, options: { ...(captchaToken ? { captchaToken } : {}) } });
         if (e) {
           if ((e.message ?? "").toLowerCase().includes("not confirmed")) { setPendingEmail(email); localStorage.setItem(PENDING_CONFIRM_EMAIL_KEY, email); }
           throw new Error(loginErrorMessage(e.message));
@@ -162,7 +178,7 @@ function Auth() {
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong. Please try again.");
-    } finally { setBusy(false); }
+    } finally { setBusy(false); spendCaptcha(); }
   }
 
   const switchMode = (m: Mode) => { setMode(m); setError(""); setMessage(""); };
@@ -181,16 +197,17 @@ function Auth() {
           )}
           <label>Email address<input name="email" type="email" autoComplete="email" required maxLength={255} inputMode="email" /></label>
           {mode !== "forgot" && (
-            <label>Password<input name="password" type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} required minLength={mode === "signup" ? 8 : 1} maxLength={128} /></label>
+            <PasswordInput key={mode} label="Password" suggest={mode === "signup"} name="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} required minLength={mode === "signup" ? 8 : 1} maxLength={128} />
           )}
           {error && <p className="error-text rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm" role="alert">{error}</p>}
           {message && <p className="rounded-md border border-success/40 bg-success/10 px-3 py-2 text-sm text-success" role="status">{message}</p>}
-          <Button disabled={busy} type="submit">
-            {busy ? "Please wait…" : mode === "signup" ? "Create account" : mode === "forgot" ? "Send reset link" : "Sign in"}
+          <Turnstile key={captchaRound} onToken={setCaptcha} />
+          <Button disabled={busy || captchaPending || (mode === "forgot" && resetCooldown > 0)} type="submit">
+            {busy ? "Please wait…" : mode === "forgot" && resetCooldown > 0 ? "Send again in " + resetCooldown + "s" : mode === "signup" ? "Create account" : mode === "forgot" ? "Send reset link" : "Sign in"}
           </Button>
         </form>
         {pendingEmail && mode !== "forgot" && (
-          <Button variant="outline" className="mt-3 w-full" disabled={busy || cooldown > 0} onClick={() => void resend(pendingEmail)}>
+          <Button variant="outline" className="mt-3 w-full" disabled={busy || captchaPending || cooldown > 0} onClick={() => void resend(pendingEmail)}>
             {cooldown > 0 ? "Resend confirmation email in " + cooldown + "s" : "Resend confirmation email"}
           </Button>
         )}

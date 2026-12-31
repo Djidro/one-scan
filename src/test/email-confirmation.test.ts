@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { confirmErrorMessage, isVerifiedUser, loginErrorMessage, parseConfirmParams, safeNextPath } from "@/lib/auth-flow";
+import { generatePassword, isDisposableEmail, revealsAccount, visibleSendError } from "@/lib/auth-security";
 
 const read = (f: string) => readFileSync(f, "utf8");
 
@@ -75,5 +76,32 @@ describe("confirmation link shapes + demo placement", () => {
     const m = read("supabase/migrations/20261224233000_cleanup_unconfirmed_signups.sql");
     for (const s of ["email_confirmed_at IS NULL", "30 days", "owner_id = u.id", "pg_cron"])
       expect(m).toContain(s);
+  });
+});
+
+describe("sign-up hardening + no account enumeration", () => {
+  it("suggested passwords are long, mixed and unique", () => {
+    const made = new Set(Array.from({ length: 50 }, () => generatePassword()));
+    expect(made.size).toBe(50);
+    for (const p of made) {
+      expect(p).toHaveLength(20);
+      for (const re of [/[a-z]/, /[A-Z]/, /[0-9]/, /[^a-zA-Z0-9]/]) expect(p).toMatch(re);
+    }
+  });
+  it("blocks disposable domains and their subdomains only", () => {
+    expect(isDisposableEmail("a@Mailinator.com")).toBe(true);
+    expect(isDisposableEmail("a@x.yopmail.com")).toBe(true);
+    expect(isDisposableEmail("a@gmail.com")).toBe(false);
+    expect(isDisposableEmail("a@notmailinator.com")).toBe(false);
+  });
+  it("hides errors that only real accounts can trigger", () => {
+    const perAddress = { code: "over_email_send_rate_limit", status: 429, message: "For security purposes, you can only request this after 40 seconds." };
+    expect(visibleSendError(perAddress)).toBeNull();
+    expect(visibleSendError({ status: 500, message: "Error sending recovery email" })).toBeNull();
+    expect(visibleSendError({ code: "captcha_failed" })).toContain("Security check");
+    expect(visibleSendError({ status: 0, message: "Failed to fetch" })).toContain("Network");
+    expect(revealsAccount(perAddress)).toBe(true);
+    expect(revealsAccount({ message: "User already registered" })).toBe(true);
+    expect(revealsAccount({ code: "weak_password", message: "Password is too weak" })).toBe(false);
   });
 });
