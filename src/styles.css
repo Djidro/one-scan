@@ -552,3 +552,8 @@ body{touch-action:manipulation;-webkit-text-size-adjust:100%}
  .page-content{padding:22px max(16px,env(safe-area-inset-right)) 24px max(16px,env(safe-area-inset-left))}
 }
 @media(min-width:901px){.sidebar{visibility:visible;pointer-events:auto}.mobile-menu{display:none!important}}
+
+.back-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;min-width:44px;padding:0 14px;justify-self:start;align-self:flex-start;width:fit-content;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--foreground);font-size:14px;font-weight:600;text-decoration:none;cursor:pointer;}
+.back-btn svg{width:18px;height:18px;}
+.demo-fieldset{display:contents;}
+@media(max-width:900px){.pos-cart-close.back-btn{display:inline-flex!important;}}

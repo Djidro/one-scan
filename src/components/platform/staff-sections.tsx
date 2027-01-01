@@ -17,7 +17,7 @@ import {
   Search,
   Share2,
   ShoppingCart,
-  X,
+  ArrowLeft,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -37,17 +37,21 @@ import {
 } from "@/lib/waiter.functions";
 import { WAITER_LINK_MINUTES } from "@/lib/waiter-device";
 import { useSession, useWorkspace } from "./session";
+import { BackButton, useBackClose } from "./back";
+import { demoWorkspace } from "@/lib/demo-data";
 import { enqueueItem, enqueueSale, listPending, syncPending, retryDelayMs, pendingOpenShift, pendingCloseIds, isNetworkError, type OfflineItem, type OfflineSale } from "@/lib/offline-queue";
 
 function useStaffData() {
   const workspace = useWorkspace();
-  const { user, waiterDevice } = useSession();
+  const { user, waiterDevice, demoMode } = useSession();
   const qc = useQueryClient();
-  const data = workspace.data;
+  const demo = demoMode && !user && !waiterDevice && !workspace.data;
+  const data = demo ? demoWorkspace : workspace.data;
+  const userId = demo ? "demo-owner" : user?.id;
   async function refresh() {
     await qc.invalidateQueries({ queryKey: ["workspace"] });
   }
-  return { workspace, user, waiterDevice, data, refresh };
+  return { workspace, user, waiterDevice, data, refresh, demo, userId };
 }
 
 function ProductImage({
@@ -87,7 +91,7 @@ export function OfflineStatus({ pending, syncing }: { pending: number; syncing: 
 
 /** Shared offline queue: syncs shift-open -> sales -> shift-close on reconnect. */
 function useOfflineQueue() {
-  const { data, user, waiterDevice, refresh } = useStaffData();
+  const { data, user, waiterDevice, refresh, demo } = useStaffData();
   const sale = useServerFn(placePosSale);
   const deviceSale = useServerFn(waiterPlacePosSale);
   const open = useServerFn(openShift);
@@ -111,6 +115,7 @@ function useOfflineQueue() {
       : sale({ data: { restaurant_id: i.restaurant_id, shift_id: i.shift_id, cart: i.cart, table_label: i.table_label, customer_name: i.customer_name, payment_method: i.payment_method, request_key: i.id } });
   };
   useEffect(() => {
+    if (demo) return; // never read or sync the real offline queue from the demo
     let timer: ReturnType<typeof setTimeout>;
     const run = async () => {
       const items = await listPending(); setPending(items);
@@ -125,12 +130,12 @@ function useOfflineQueue() {
     window.addEventListener("online", run); window.addEventListener("stampflow-offline-queue", run);
     return () => { clearTimeout(timer); window.removeEventListener("online", run); window.removeEventListener("stampflow-offline-queue", run); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [demo]);
   return { pending, syncing, actor, sendItem, setPending };
 }
 
 export function SalesSection() {
-  const { data, user, waiterDevice, refresh } = useStaffData();
+  const { data, user, waiterDevice, refresh, demo, userId } = useStaffData();
   const sale = useServerFn(placePosSale);
   const deviceSale = useServerFn(waiterPlacePosSale);
   const [qty, setQty] = useState<Record<string, number>>({});
@@ -176,7 +181,7 @@ export function SalesSection() {
   const total = posTotal(lines);
   const count = cartCount(lines);
   const closedPending = pendingCloseIds(pending);
-  const realShift = data?.shifts.find((s) => s.status === "open" && !closedPending.has(s.id) && (waiterDevice && !user ? !!s.staff_id : s.user_id === user?.id));
+  const realShift = data?.shifts.find((s) => s.status === "open" && !closedPending.has(s.id) && (waiterDevice && !user ? !!s.staff_id : s.user_id === userId));
   const localShift = data ? pendingOpenShift(pending, data.restaurant.id, actor) : null;
   const myShift = realShift ?? (localShift ? { id: localShift.id, opening_cash: localShift.opening_cash, opened_at: new Date(localShift.created_at).toISOString(), status: "open" } : undefined);
   const currency = data?.restaurant.currency ?? "OMR";
@@ -190,6 +195,8 @@ export function SalesSection() {
     return () => window.removeEventListener("keydown", onKey);
   }, [cartOpen]);
 
+  useBackClose(cartOpen, () => setCartOpen(false));
+
   if (!data) return <p className="loading-state">Sign in to make sales.</p>;
 
   const changeQty = (id: string, delta: number) =>
@@ -202,6 +209,12 @@ export function SalesSection() {
       return;
     }
     if (!lines.length || !data || submittingRef.current) return;
+    if (demo) {
+      toast.success(`Demo sale · ${money(total, currency)} · sample only, nothing saved`);
+      setQty({});
+      setCartOpen(false);
+      return;
+    }
     submittingRef.current = true;
     setBusy(true);
     try {
@@ -341,11 +354,11 @@ export function SalesSection() {
             )}
             <button
               type="button"
-              className="pos-cart-close"
+              className="pos-cart-close back-btn"
               aria-label="Close cart"
               onClick={() => setCartOpen(false)}
             >
-              <X />
+              <ArrowLeft aria-hidden="true" /> Back
             </button>
           </div>
         </div>
@@ -443,7 +456,7 @@ export function SalesSection() {
 }
 
 export function ShiftsSection() {
-  const { data, user, waiterDevice, refresh } = useStaffData();
+  const { data, user, waiterDevice, refresh, demo, userId } = useStaffData();
   const open = useServerFn(openShift);
   const close = useServerFn(closeShift);
   const deviceOpen = useServerFn(waiterOpenShift);
@@ -455,7 +468,7 @@ export function ShiftsSection() {
   if (!data) return <p className="loading-state">Sign in to see shifts.</p>;
   const currency = data.restaurant.currency;
   const closedPending = pendingCloseIds(pending);
-  const realShift = data.shifts.find((s) => s.status === "open" && !closedPending.has(s.id) && (deviceOnly ? !!s.staff_id : s.user_id === user?.id));
+  const realShift = data.shifts.find((s) => s.status === "open" && !closedPending.has(s.id) && (deviceOnly ? !!s.staff_id : s.user_id === userId));
   const localShift = pendingOpenShift(pending, data.restaurant.id, actor);
   const myShift = realShift ?? (localShift ? { id: localShift.id, opening_cash: localShift.opening_cash, opened_at: new Date(localShift.created_at).toISOString(), status: "open" as const, user_id: user?.id ?? null, staff_id: null } : undefined);
   const pendingSales = pending.filter((i): i is OfflineSale => i.kind === "pos-sale" && i.shift_id === myShift?.id);
@@ -516,6 +529,7 @@ export function ShiftsSection() {
               className="shift-close-form"
               onSubmit={(e) => {
                 e.preventDefault();
+                if (demo) return;
                 const fd = new FormData(e.currentTarget);
                 const closingCash = Number(fd.get("closing_cash"));
                 const notes = String(fd.get("notes") ?? "");
@@ -548,8 +562,8 @@ export function ShiftsSection() {
                   className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm"
                 />
               </label>
-              <Button className="shift-close-btn" disabled={busy}>
-                Close shift
+              <Button className="shift-close-btn" disabled={demo || busy}>
+                {demo ? "Close shift (sample only)" : "Close shift"}
               </Button>
             </form>
           </>
@@ -606,7 +620,7 @@ export function ShiftsSection() {
               className="shift-row"
             >
               <span><Clock /> {new Date(s.opened_at).toLocaleString()} · {s.status}
-                {data.role === "owner" && s.user_id !== user?.id ? " · staff" : ""}
+                {data.role === "owner" && s.user_id !== userId ? " · staff" : ""}
               </span>
               <span className="text-muted-foreground">
                 {s.status === "closed"
@@ -646,9 +660,10 @@ export function ShiftsSection() {
                       </div>
                     ))}
                   </div>
+                  <BackButton label="Back to shifts" onClick={() => setExpandedId(null)} />
                 </div>
               )}
-              {data.role === "owner" && s.status === "open" && s.user_id !== user?.id && (
+              {data.role === "owner" && s.status === "open" && s.user_id !== userId && (
                 <form
                   className="flex flex-wrap items-end gap-2"
                   onSubmit={(e) => {
@@ -706,7 +721,7 @@ function Stat({ label, value, icon }: { label: string; value: string; icon?: Rea
 }
 
 export function StaffSection() {
-  const { data, refresh } = useStaffData();
+  const { data, refresh, demo } = useStaffData();
   const remove = useServerFn(removeWaiter);
   const createWaiter = useServerFn(createWaiterPinLink);
   const reissue = useServerFn(reissueWaiterPinLink);
@@ -730,7 +745,7 @@ export function StaffSection() {
   }
 
   return (
-    <div className="grid gap-4">
+    <fieldset disabled={demo} className="demo-fieldset"><div className="grid gap-4">
       <section className="panel p-5">
         <h2 className="text-base font-semibold">Add waiter — name + PIN only</h2>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -856,6 +871,6 @@ export function StaffSection() {
           })}
         </div>
       </section>
-    </div>
+    </div></fieldset>
   );
 }

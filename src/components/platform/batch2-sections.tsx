@@ -17,15 +17,18 @@ import {
 import { refundOrder } from "@/lib/operations.functions";
 import { waiterRefundOrder } from "@/lib/waiter.functions";
 import { useSession, useWorkspace } from "./session";
+import { BackButton, useBackClose } from "./back";
+import { demoWorkspace } from "@/lib/demo-data";
 
 function useBatch2Data() {
   const workspace = useWorkspace();
-  const { user, waiterDevice } = useSession();
+  const { user, waiterDevice, demoMode } = useSession();
   const qc = useQueryClient();
   async function refresh() {
     await qc.invalidateQueries({ queryKey: ["workspace"] });
   }
-  return { user, waiterDevice, data: workspace.data, refresh };
+  const demo = demoMode && !user && !waiterDevice && !workspace.data;
+  return { user, waiterDevice, data: demo ? demoWorkspace : workspace.data, refresh, demo };
 }
 
 function escapeHtml(text: string): string {
@@ -37,7 +40,7 @@ function escapeHtml(text: string): string {
 }
 
 export function ReceiptsSection() {
-  const { data, refresh, user, waiterDevice } = useBatch2Data();
+  const { data, refresh, user, waiterDevice, demo } = useBatch2Data();
   const refundFn = useServerFn(refundOrder);
   const deviceRefund = useServerFn(waiterRefundOrder);
   const refund = (args: { data: { order_id: string; amount: number; reason: string; payment_method: "cash" | "card" } }) =>
@@ -65,6 +68,8 @@ export function ReceiptsSection() {
     receipts.find((o) => o.id === selectedId) ?? orders.find((o) => o.id === selectedId);
   const currency = data?.restaurant.currency ?? "OMR";
   const fmt = (n: number) => money(n, currency);
+
+  useBackClose(!!selected, () => setSelectedId(""));
 
   if (!data) return <p className="loading-state">Sign in to see receipts.</p>;
 
@@ -115,7 +120,7 @@ export function ReceiptsSection() {
 
   async function submitRefund(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!selected || refundingRef.current) return;
+    if (demo || !selected || refundingRef.current) return;
     const fd = new FormData(e.currentTarget);
     const amount = Number(fd.get("amount"));
     const reason = String(fd.get("reason") ?? "");
@@ -211,6 +216,7 @@ export function ReceiptsSection() {
 
       {selected && (
         <section ref={detailRef} className="panel receipts-panel receipts-detail" aria-label={`Receipt ${selected.number}`}>
+          <BackButton label="Back to receipts" onClick={() => { setSelectedId(""); window.scrollTo?.({ top: 0 }); }} />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="receipt-detail-title">
               <span className="receipt-row-icon"><ReceiptText aria-hidden="true" /></span>
@@ -323,8 +329,8 @@ export function ReceiptsSection() {
                   className="receipt-input"
                 />
               </label>
-              <Button className="receipt-refund-btn" disabled={busy}>
-                <Undo2 /> {busy ? "Refunding…" : "Refund"}
+              <Button className="receipt-refund-btn" disabled={demo || busy}>
+                <Undo2 /> {demo ? "Refund (sample only)" : busy ? "Refunding…" : "Refund"}
               </Button>
               <p className="receipt-info-note"><Info aria-hidden="true" />
                 Cash refunds come out of your open shift drawer and reduce expected cash at close.
@@ -343,7 +349,7 @@ export function ReceiptsSection() {
 }
 
 export function ReportsSection() {
-  const { data, user } = useBatch2Data();
+  const { data, user, demo } = useBatch2Data();
   if (!data) return <p className="loading-state">Sign in to see reports.</p>;
   const currency = data.restaurant.currency;
   const fmt = (n: number) => money(n, currency);
@@ -380,7 +386,7 @@ export function ReportsSection() {
                   <strong>
                     {new Date(shift.opened_at).toLocaleString()} →{" "}
                     {shift.closed_at ? new Date(shift.closed_at).toLocaleString() : ""}
-                    {owner && shift.user_id !== user?.id ? " · staff" : ""}
+                    {owner && !demo && shift.user_id !== user?.id ? " · staff" : ""}
                   </strong>
                   <span
                     className={`report-variance ${report.variance === 0 ? "ok" : "bad"}`}
