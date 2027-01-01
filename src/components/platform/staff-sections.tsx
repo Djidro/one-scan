@@ -40,6 +40,7 @@ import { useSession, useWorkspace } from "./session";
 import { BackButton, useBackClose } from "./back";
 import { demoWorkspace } from "@/lib/demo-data";
 import { enqueueItem, enqueueSale, listPending, syncPending, retryDelayMs, pendingOpenShift, pendingCloseIds, isNetworkError, type OfflineItem, type OfflineSale } from "@/lib/offline-queue";
+import { PhotoFrame } from "./photo-frame";
 
 function useStaffData() {
   const workspace = useWorkspace();
@@ -62,6 +63,8 @@ function ProductImage({
   className: string;
 }) {
   const [failed, setFailed] = useState(false);
+  if (product.image_url && !failed && className === "pos-card-image")
+    return <PhotoFrame className={className} src={product.image_url} alt={product.name} onError={() => setFailed(true)} />;
   if (product.image_url && !failed)
     return (
       <img
